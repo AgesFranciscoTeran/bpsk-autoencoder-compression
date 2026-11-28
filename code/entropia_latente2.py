@@ -23,15 +23,17 @@ La cota inferior es la verificacion de cordura: cualquier estimacion por debajo
 de ella es imposible y el script lo marca.
 
 Uso:
-    python3 entropia_latente2.py --device cuda --fuente oversamp --latent 250
+    python3 code/entropia_latente2.py --device cuda             # los 5 puntos
+    python3 code/entropia_latente2.py --puntos markov:250       # uno
+    # -> data/entropia_latente/entropia_<fuente>_L<L>_s<seed>.json
 """
-import argparse, time
+import argparse, json, os, time
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import ae2 as A
+import ae_telecom_v4 as A
 
 
 def Hb(p):
@@ -92,50 +94,55 @@ def entropia_ar(modelo, Btr, Bte, dev, epochs=60, lr=3e-3, bs=1024):
         return float(ce.item() / Bte.shape[0] / np.log(2))
 
 
+PUNTOS = [("oversamp", 250), ("markov", 250), ("markov", 70), ("lowdim", 70), ("lowdim", 35)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--fuente", default="oversamp")
-    ap.add_argument("--latent", type=int, default=250)
-    ap.add_argument("--epochs", type=int, default=300)
+    ap.add_argument("--puntos", nargs="*", default=[f"{f}:{L}" for f, L in PUNTOS],
+                    help="fuente:L, p.ej. markov:250")
+    ap.add_argument("--steps", type=int, default=30000)
     ap.add_argument("--ar-epochs", type=int, default=60)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--outdir", default=os.path.join(A.RAIZ, "data", "entropia_latente"))
     a = ap.parse_args()
     dev = a.device if (a.device == "cpu" or torch.cuda.is_available()) else "cpu"
+    os.makedirs(a.outdir, exist_ok=True)
+    for punto in a.puntos:
+        fuente, L = punto.split(":")
+        r = un_punto(fuente, int(L), a, dev)
+        ruta = os.path.join(a.outdir, f"entropia_{fuente}_L{L}_s{a.seed}.json")
+        json.dump(r, open(ruta, "w"), indent=1)
+        print(f"  [guardado] {ruta}\n")
 
-    cfg = dict(dim=500, k=32, markov_p=0.05, oversample=4, device=dev,
-               hidden=1536, depth=4, batch=4096, lr=1e-3, epochs=a.epochs)
-    Xtr, Xte, meta, _ = A.build_dataset(a.fuente, 200000, 40000, 500, cfg, a.seed)
-    Xtr, Xte = Xtr.to(dev), Xte.to(dev)
+
+def un_punto(fuente, latent, a, dev):
+    """Entrena el AE con el protocolo validado y estima la entropia de su latente."""
+    cfg = dict(dim=500, k=32, markov_p=0.05, oversample=4, device=dev, seed=a.seed,
+               hidden=1536, depth=4, batch=4096, lr=1e-3, wd=1e-4, steps=a.steps)
+    # train / val (checkpoint) / test; el test se parte despues en dos mitades
+    # para entrenar y evaluar el modelo autoregresivo sobre el latente
+    Xtr, Xrest, meta, _ = A.build_dataset(fuente, 200000, 60000, 500, cfg, a.seed)
+    Xva, Xte = Xrest[:20000].to(dev), Xrest[20000:].to(dev)
+    Xtr = Xtr.to(dev)
 
     print("=" * 74)
-    print(f"ENTROPIA DEL LATENTE v2 | {a.fuente} (H fuente = {meta['entropy_bits']:.1f} bits)")
-    print(f"latente = {a.latent} bits | epochs AE = {a.epochs}")
+    print(f"ENTROPIA DEL LATENTE v2 | {fuente} (H fuente = {meta['entropy_bits']:.1f} bits)")
+    print(f"latente = {latent} bits | pasos AE = {a.steps}")
     print("=" * 74)
 
-    # --- entrenar el AE ---
+    # --- entrenar el AE (bucle validado del arnes) ---
     torch.manual_seed(a.seed)
-    m = A.PlainAE(500, a.latent, 500, cfg["hidden"], cfg["depth"]).to(dev)
-    opt = torch.optim.AdamW(m.parameters(), lr=cfg["lr"], weight_decay=1e-4)
-    n, bs = Xtr.shape[0], cfg["batch"]
-    sch = torch.optim.lr_scheduler.OneCycleLR(
-        opt, max_lr=cfg["lr"], total_steps=a.epochs * max(1, n // bs), pct_start=0.1)
+    m = A.PlainAE(500, latent, 500, cfg["hidden"], cfg["depth"]).to(dev)
     t0 = time.time()
-    for ep in range(a.epochs):
-        m.train()
-        perm = torch.randperm(n, device=dev)
-        for i in range(0, n - bs + 1, bs):
-            xb = Xtr[perm[i:i + bs]]
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=(dev == "cuda")):
-                loss = F.binary_cross_entropy_with_logits(m(xb), (xb + 1) * 0.5)
-            opt.zero_grad(set_to_none=True); loss.backward()
-            nn.utils.clip_grad_norm_(m.parameters(), 1.0)
-            opt.step(); sch.step()
-    m.eval()
+    m, _, info = A.entrena(m, lambda mm, xb: A.bce(mm(xb), xb),
+                           lambda mm: A.ber_hard(A.logits_por_bloques(mm, Xva), Xva), Xtr, cfg)
     with torch.no_grad():
-        ber = A.ber_hard(m(Xte).float(), Xte)
-        Z = m.encode(Xte).float()
-    print(f"\n  BER de test: {ber:.6f}   (AE en {time.time()-t0:.0f}s)")
+        ber = A.ber_hard(A.logits_por_bloques(m, Xte), Xte)
+        Z = A.logits_por_bloques(m.encode, Xte)
+    print(f"\n  BER de test: {ber:.6f}  @step {info['best_step']}  (AE en {time.time()-t0:.0f}s)")
+    a.latent = latent
 
     B = (Z > 0).float()
     Btr, Bte = B[:20000], B[20000:]
@@ -177,6 +184,13 @@ def main():
             print("     el mapa de viabilidad con la tasa efectiva.")
         else:
             print("  -> El latente ya es casi incompresible. La tasa nominal es honesta.")
+
+    return dict(fuente=fuente, L=a.latent, seed=a.seed, H_fuente=Hx,
+                L_sobre_H=a.latent / Hx, ber_test=ber, best_step=info["best_step"],
+                H_marginal=Hm, H_ar_lineal=Hl, H_ar_gru=Hg, H_mejor=Hbest,
+                cota_fano=piso, redundancia_pct=(a.latent - Hbest) / a.latent * 100,
+                fano_violada=bool(Hbest < piso - 0.5),
+                bits_muertos=int(((p < 0.01) | (p > 0.99)).sum()))
 
 
 if __name__ == "__main__":

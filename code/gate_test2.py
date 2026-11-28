@@ -30,7 +30,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import ae2 as A          # reutiliza build_dataset, mlp, BinarizeSTE, ber_hard
+import ae_telecom_v4 as A          # reutiliza build_dataset, mlp, BinarizeSTE, ber_hard
 
 VARIANTES = ["tanh", "layernorm", "batchnorm", "raw"]
 

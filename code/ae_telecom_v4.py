@@ -2,65 +2,60 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
- AUTOENCODERS PARA SENALES BPSK (+/-1, dim 500)  --  HARNESS v4  (H200)
+ AUTOENCODERS PARA SENALES BPSK (+/-1, dim 500)  --  ARNES v4, CONFIG VALIDADA
 ================================================================================
-Cambios frente a v3:
+Barrido principal: 5 fuentes x modos de entrenamiento x escalera de 4 escalones
+(35 | 70 | 125 | 250 bits), sobre varias semillas.
 
- (1) ESCALERA ANIDADA (successive refinement / codificacion escalable).
-     UN solo modelo con latente binario de L_max bits, entrenado para que
-     CUALQUIER prefijo sea decodificable:  35 | 70 | 125 | 250 bits.
-     -> codec compatible en tasa: 4 puntos de operacion, 1 modelo.
-     Es el equivalente ML de los codigos rate-compatible punctured.
+Protocolo (el mismo de rbm_stack.py, confundido.py, denoising.py, combinado.py):
 
- (2) PREENTRENAMIENTO APILADO (Hinton & Salakhutdinov 2006).
-     500->250, congelar, 250->125, 125->70, 70->35, luego fine-tuning e2e.
-     Modo --train stacked.  Modo --train direct = un AE independiente por
-     escalon (control, para saber cuanto cuesta la anidacion).
+  * Latente binario con straight-through. Antes de binarizar,
+    BatchNorm1d(affine=False): controla la inestabilidad de escala que destruia
+    la solucion con tanh (gate_test3.py). `--cuello tanh` reproduce la version
+    original de v4 y queda solo como referencia historica.
+  * AdamW + OneCycle, lr = 1e-3, PASOS FIJOS (30 000 en modo full).
+  * Validacion SEPARADA de test. Se guarda el mejor checkpoint segun
+    validacion y se reporta su BER de test (y el BER final, para medir cuanto
+    se degrada el entrenamiento despues del pico).
+  * Semillas: cada semilla fija a la vez la instancia de la fuente (W, P) y la
+    inicializacion del modelo.
 
- (3) FUENTE 'oversamp' (500 = 125 simbolos x 4): senal sobremuestreada, el
-     caso realista donde el AE SI debe ganar. H = 125 bits exactos, que cae
-     justo en un escalon de la escalera.
+La vara clasica NO se calcula aqui. Se lee de data/baselines_clasicos.csv, que
+generan vara_definitiva.py + consolidar_varas.py (Lloyd-Max). La version
+anterior de este archivo calculaba PCA con un cuantizador min/max cuyo rango
+crece con el numero de muestras: era la vara retractada, y se elimino para que
+no pueda volver.
 
- (4) SALIDA BLANDA / LLR.  El decoder emite logits ~ LLR. Se reporta el BER
-     restringido a los bits mas confiables: si los errores se concentran en
-     los bits de baja confianza, un FEC con decision blanda los limpia. Es
-     la metrica que convierte "BER 2%" en "viable con FEC".
-
- (5) FIXES de v3: eigendecomposicion de PCA cacheada (v3 recalculaba el SVD
-     hasta 18 veces por fuente), decimacion hold ADEMAS de vecino (en
-     'oversamp' el hold da BER=0 y el vecino 0.12: usar solo vecino
-     SUBESTIMA la vara), RNG del canal sembrado, y sin llamadas repetidas
-     a la curva Eb/N0.
-
- (6) H200: bf16 autocast, TF32, datos residentes en GPU, batch grande,
-     reanudacion por JSONL (no repite configs hechas) y sharding por GPU.
+Modos de entrenamiento:
+  nested   un solo modelo; cualquier prefijo del latente es decodificable
+           (refinamiento sucesivo, codec compatible en tasa).
+  direct   un autoencoder independiente por escalon (control).
+  stacked  cascada de compresores binarios 500->250->125->70->35. NO es la
+           receta de Hinton y Salakhutdinov (2006); la reproduccion fiel esta
+           en rbm_stack.py. Se conserva como referencia historica.
 
 Uso:
-    # smoke test (CPU, segundos)
-    python3 ae_telecom_v4.py --mode smoke --device cpu
-
-    # produccion, 2 GPUs en paralelo (shards independientes)
-    CUDA_VISIBLE_DEVICES=0 python3 ae_telecom_v4.py --mode full --device cuda \
-        --shard 0 --num-shards 2 --outdir ./res &
-    CUDA_VISIBLE_DEVICES=1 python3 ae_telecom_v4.py --mode full --device cuda \
-        --shard 1 --num-shards 2 --outdir ./res &
+    python3 code/ae_telecom_v4.py --mode smoke --device cpu      # segundos
+    CUDA_VISIBLE_DEVICES=1 python3 code/ae_telecom_v4.py --mode full \
+        --shard 0 --num-shards 2 --outdir data/barrido &
+    CUDA_VISIBLE_DEVICES=2 python3 code/ae_telecom_v4.py --mode full \
+        --shard 1 --num-shards 2 --outdir data/barrido &
     wait
-    python3 ae_telecom_v4.py --report --outdir ./res
+    python3 code/ae_telecom_v4.py --report --outdir data/barrido
+    python3 code/check_v4.py data/barrido
 ================================================================================
 """
 
-import argparse, hashlib, json, math, os, time
+import argparse, copy, hashlib, json, math, os, time
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
 LADDER = [35, 70, 125, 250]          # escalones (bits), de grueso a fino
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VARAS_CSV = os.path.join(RAIZ, "data", "baselines_clasicos.csv")
 
 
 # =========================================================================== #
@@ -154,7 +149,7 @@ def build_dataset(regime, n_train, n_test, dim, cfg, seed):
 
 
 # =========================================================================== #
-# 2. MODELO: latente binario ANIDADO
+# 2. MODELO: latente binario
 # =========================================================================== #
 class BinarizeSTE(torch.autograd.Function):
     """sign(u) hacia adelante; hacia atras, identidad recortada (|u|<=1).
@@ -181,6 +176,23 @@ def mlp(sizes, out_act=False):
     return nn.Sequential(*layers)
 
 
+CUELLOS = ("batchnorm", "tanh")
+
+
+def make_cuello(kind, L):
+    """Lo que entra al binarizador.
+       batchnorm  BatchNorm1d(affine=False): normaliza cada bit sobre el batch,
+                  realimentacion negativa por dimension. Config validada.
+       tanh       la version original de v4. La perdida es ciega a la escala
+                  (sign() en el forward) y los pesos crecen hasta matar el
+                  gradiente: gate_test3.py documenta el colapso."""
+    if kind == "batchnorm":
+        return nn.BatchNorm1d(L, affine=False)
+    if kind == "tanh":
+        return nn.Tanh()
+    raise ValueError(kind)
+
+
 class NestedAE(nn.Module):
     """
     Encoder -> L_max bits binarios. Para el escalon L se ANULAN los bits > L
@@ -188,16 +200,17 @@ class NestedAE(nn.Module):
     Un indicador de tasa (one-hot del escalon) se concatena al decoder para
     que sepa cuantos bits recibio realmente.
     """
-    def __init__(self, dim, ladder, hidden=1024, depth=3):
+    def __init__(self, dim, ladder, hidden=1024, depth=3, cuello="batchnorm"):
         super().__init__()
         self.ladder = list(ladder); self.Lmax = max(ladder); self.dim = dim
         enc_sizes = [dim] + [hidden] * depth + [self.Lmax]
         dec_sizes = [self.Lmax + len(ladder)] + [hidden] * depth + [dim]
         self.enc = mlp(enc_sizes)
+        self.cuello = make_cuello(cuello, self.Lmax)
         self.dec = mlp(dec_sizes)
 
     def encode(self, x):
-        return BinarizeSTE.apply(torch.tanh(self.enc(x)))
+        return BinarizeSTE.apply(self.cuello(self.enc(x)))
 
     def decode(self, z, rung_idx):
         L = self.ladder[rung_idx]
@@ -213,14 +226,16 @@ class NestedAE(nn.Module):
 
 class PlainAE(nn.Module):
     """AE de un solo escalon (modo direct / etapas del modo stacked)."""
-    def __init__(self, dim_in, latent, dim_out=None, hidden=1024, depth=3):
+    def __init__(self, dim_in, latent, dim_out=None, hidden=1024, depth=3,
+                 cuello="batchnorm"):
         super().__init__()
         dim_out = dim_out or dim_in
         self.latent = latent
         self.enc = mlp([dim_in] + [hidden] * depth + [latent])
+        self.cuello = make_cuello(cuello, latent)
         self.dec = mlp([latent] + [hidden] * depth + [dim_out])
 
-    def encode(self, x): return BinarizeSTE.apply(torch.tanh(self.enc(x)))
+    def encode(self, x): return BinarizeSTE.apply(self.cuello(self.enc(x)))
     def decode(self, z): return self.dec(z)
     def forward(self, x): return self.decode(self.encode(x))
 
@@ -248,207 +263,162 @@ def ber_by_confidence(logits, x, fracs=(0.5, 0.9, 1.0)):
     return {f"ber_top{int(q*100)}": e[:max(1, int(q * n))].mean().item() for q in fracs}
 
 
-# =========================================================================== #
-# 4. ENTRENAMIENTO
-# =========================================================================== #
-def make_opt(model, cfg, steps):
-    opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=1e-4)
-    sch = torch.optim.lr_scheduler.OneCycleLR(
-        opt, max_lr=cfg["lr"], total_steps=max(1, steps), pct_start=0.1)
-    return opt, sch
+@torch.no_grad()
+def logits_por_bloques(fn, X, bs=16384):
+    return torch.cat([fn(X[i:i + bs]).float() for i in range(0, X.shape[0], bs)], 0)
 
 
+# =========================================================================== #
+# 4. ENTRENAMIENTO  (pasos fijos, validacion separada, mejor checkpoint)
+# =========================================================================== #
 def bce(logits, x):
     return F.binary_cross_entropy_with_logits(logits, (x + 1.0) * 0.5)
 
 
-def train_nested(Xtr, Xte, cfg):
-    """Entrena UN modelo valido en los 4 escalones simultaneamente."""
-    dev, dim = cfg["device"], Xtr.shape[1]
-    model = NestedAE(dim, LADDER, cfg["hidden"], cfg["depth"]).to(dev)
-    n, bs = Xtr.shape[0], cfg["batch"]
-    spe = max(1, n // bs)
-    opt, sch = make_opt(model, cfg, cfg["epochs"] * spe)
+def entrena(model, perdida, ber_val, Xtr, cfg):
+    """
+    Bucle comun. `perdida(model, xb)` devuelve la perdida de un minilote;
+    `ber_val(model)` el BER de validacion que decide el checkpoint.
+    Devuelve el modelo en el MEJOR checkpoint y un resumen del entrenamiento.
+    """
+    dev = cfg["device"]
+    n, bs, steps = Xtr.shape[0], cfg["batch"], cfg["steps"]
     amp = (dev == "cuda")
-
-    for ep in range(cfg["epochs"]):
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg["wd"])
+    sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"],
+                                              total_steps=steps, pct_start=0.1)
+    eval_every = max(1, steps // 40)
+    best = dict(val=float("inf"), step=0, estado=copy.deepcopy(model.state_dict()))
+    t0 = time.time()
+    for step in range(steps):
         model.train()
-        perm = torch.randperm(n, device=dev)
-        for i in range(0, n - bs + 1, bs):
-            xb = Xtr[perm[i:i + bs]]
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
-                # todos los escalones en el mismo paso -> el prefijo se vuelve
-                # el sub-codigo optimo (esto es lo que fuerza la anidacion)
-                loss = sum(bce(model(xb, r), xb) for r in range(len(LADDER)))
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step(); sch.step()
-
+        idx = torch.randint(0, n, (bs,), device=dev)
+        xb = Xtr[idx]
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
+            loss = perdida(model, xb)
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step(); sch.step()
+        if (step + 1) % eval_every == 0 or step == steps - 1:
+            model.eval()
+            v = ber_val(model)
+            if v < best["val"]:
+                best = dict(val=v, step=step + 1, estado=copy.deepcopy(model.state_dict()))
+            if cfg.get("progreso", True):
+                print(f"      paso {step + 1:6d}/{steps}  val {v:.4f}  mejor {best['val']:.4f}"
+                      f"@{best['step']}  ({time.time() - t0:.0f}s)", flush=True)
+    estado_final = copy.deepcopy(model.state_dict())
+    model.load_state_dict(best["estado"])
     model.eval()
+    return model, estado_final, dict(ber_val=best["val"], best_step=best["step"])
+
+
+def fila(lg_te, Xte, lg_fin, lg_tr, Xtr_ev, L, dim, info):
+    return dict(latent_bits=L, rate=L / dim,
+                test_ber=ber_hard(lg_te, Xte),
+                test_ber_final=ber_hard(lg_fin, Xte),
+                train_ber=ber_hard(lg_tr, Xtr_ev),
+                **ber_by_confidence(lg_te, Xte), **info)
+
+
+def train_nested(Xtr, Xva, Xte, cfg):
+    """UN modelo valido en los 4 escalones. El checkpoint se elige por el BER
+       de validacion medio sobre los escalones: un solo modelo, cuatro puntos
+       de operacion."""
+    dim = Xtr.shape[1]
+    model = NestedAE(dim, LADDER, cfg["hidden"], cfg["depth"], cfg["cuello"]).to(cfg["device"])
+    R = range(len(LADDER))
+    perdida = lambda m, xb: sum(bce(m(xb, r), xb) for r in R)
+    ber_val = lambda m: float(np.mean(
+        [ber_hard(logits_por_bloques(lambda x: m(x, r), Xva), Xva) for r in R]))
+    model, est_final, info = entrena(model, perdida, ber_val, Xtr, cfg)
+
+    Xtr_ev = Xtr[:Xte.shape[0]]
+    fin = NestedAE(dim, LADDER, cfg["hidden"], cfg["depth"], cfg["cuello"]).to(cfg["device"])
+    fin.load_state_dict(est_final); fin.eval()
     out = []
-    with torch.no_grad():
-        for r, L in enumerate(LADDER):
-            lg_te = model(Xte, r).float()
-            lg_tr = model(Xtr[:cfg["n_test"]], r).float()
-            out.append(dict(latent_bits=L, rate=L / dim,
-                            test_ber=ber_hard(lg_te, Xte),
-                            train_ber=ber_hard(lg_tr, Xtr[:cfg["n_test"]]),
-                            **ber_by_confidence(lg_te, Xte)))
-    return out, model
+    for r, L in enumerate(LADDER):
+        lg_te = logits_por_bloques(lambda x: model(x, r), Xte)
+        lg_fin = logits_por_bloques(lambda x: fin(x, r), Xte)
+        lg_tr = logits_por_bloques(lambda x: model(x, r), Xtr_ev)
+        out.append(fila(lg_te, Xte, lg_fin, lg_tr, Xtr_ev, L, dim, info))
+    return out
 
 
-def train_direct(Xtr, Xte, cfg):
+def train_direct(Xtr, Xva, Xte, cfg):
     """Un AE independiente por escalon (control: cuanto cuesta anidar)."""
-    dev, dim = cfg["device"], Xtr.shape[1]
-    n, bs = Xtr.shape[0], cfg["batch"]
-    spe = max(1, n // bs); amp = (dev == "cuda")
+    dim = Xtr.shape[1]
+    Xtr_ev = Xtr[:Xte.shape[0]]
     out = []
     for L in LADDER:
-        model = PlainAE(dim, L, dim, cfg["hidden"], cfg["depth"]).to(dev)
-        opt, sch = make_opt(model, cfg, cfg["epochs"] * spe)
-        for ep in range(cfg["epochs"]):
-            model.train()
-            perm = torch.randperm(n, device=dev)
-            for i in range(0, n - bs + 1, bs):
-                xb = Xtr[perm[i:i + bs]]
-                with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
-                    loss = bce(model(xb), xb)
-                opt.zero_grad(set_to_none=True)
-                loss.backward()
-                nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                opt.step(); sch.step()
-        model.eval()
-        with torch.no_grad():
-            lg = model(Xte).float()
-            out.append(dict(latent_bits=L, rate=L / dim, test_ber=ber_hard(lg, Xte),
-                            train_ber=ber_hard(model(Xtr[:cfg["n_test"]]).float(),
-                                               Xtr[:cfg["n_test"]]),
-                            **ber_by_confidence(lg, Xte)))
-    return out, None
+        torch.manual_seed(cfg["seed"] * 1000 + L)
+        mk = lambda: PlainAE(dim, L, dim, cfg["hidden"], cfg["depth"], cfg["cuello"]).to(cfg["device"])
+        model = mk()
+        perdida = lambda m, xb: bce(m(xb), xb)
+        ber_val = lambda m: ber_hard(logits_por_bloques(m, Xva), Xva)
+        model, est_final, info = entrena(model, perdida, ber_val, Xtr, cfg)
+        fin = mk(); fin.load_state_dict(est_final); fin.eval()
+        out.append(fila(logits_por_bloques(model, Xte), Xte,
+                        logits_por_bloques(fin, Xte),
+                        logits_por_bloques(model, Xtr_ev), Xtr_ev, L, dim, info))
+        del model, fin
+    return out
 
 
-def train_stacked(Xtr, Xte, cfg):
+def train_stacked(Xtr, Xva, Xte, cfg):
     """
-    Hinton & Salakhutdinov: greedy por capas y luego fine-tuning e2e.
-    Etapa j comprime el codigo binario de la etapa j-1:
-        500 -> 250 -> 125 -> 70 -> 35
-    Evaluar a profundidad d = detenerse en la etapa d (escalon LADDER[-d]).
+    Cascada de compresores binarios: la etapa j comprime el CODIGO BINARIO de
+    la etapa j-1 (500 -> 250 -> 125 -> 70 -> 35), y luego ajuste fino extremo
+    a extremo por profundidad. No es Hinton & Salakhutdinov (ver rbm_stack.py).
+    Cada etapa y cada ajuste fino usan el mismo bucle validado (mitad de pasos
+    para el preentrenamiento de cada etapa).
     """
-    dev, dim = cfg["device"], Xtr.shape[1]
-    n, bs = Xtr.shape[0], cfg["batch"]
-    spe = max(1, n // bs); amp = (dev == "cuda")
+    dim = Xtr.shape[1]
     chain = list(reversed(LADDER))              # [250, 125, 70, 35]
-    stages, cur, cur_dim = [], Xtr, dim
-
+    stages, cur_tr, cur_va, cur_dim = [], Xtr, Xva, dim
+    cfg_pre = dict(cfg, steps=max(1, cfg["steps"] // 2))
     for L in chain:                             # --- preentrenamiento greedy ---
-        ae = PlainAE(cur_dim, L, cur_dim, cfg["hidden"], cfg["depth"]).to(dev)
-        opt, sch = make_opt(ae, cfg, cfg["pre_epochs"] * spe)
-        for ep in range(cfg["pre_epochs"]):
-            ae.train()
-            perm = torch.randperm(cur.shape[0], device=dev)
-            for i in range(0, cur.shape[0] - bs + 1, bs):
-                xb = cur[perm[i:i + bs]]
-                with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
-                    loss = bce(ae(xb), xb)
-                opt.zero_grad(set_to_none=True)
-                loss.backward()
-                nn.utils.clip_grad_norm_(ae.parameters(), 1.0)
-                opt.step(); sch.step()
-        ae.eval()
+        ae = PlainAE(cur_dim, L, cur_dim, cfg["hidden"], cfg["depth"], cfg["cuello"]).to(cfg["device"])
+        va = cur_va
+        ae, _, _ = entrena(ae, lambda m, xb: bce(m(xb), xb),
+                           lambda m: ber_hard(logits_por_bloques(m, va), va), cur_tr, cfg_pre)
         with torch.no_grad():                   # codigo de entrada de la siguiente etapa
-            cur = torch.cat([ae.encode(cur[i:i + 8192])
-                             for i in range(0, cur.shape[0], 8192)], 0)
+            cur_tr = logits_por_bloques(ae.encode, cur_tr)
+            cur_va = logits_por_bloques(ae.encode, cur_va)
         stages.append(ae); cur_dim = L
 
-    def run(x, depth):
-        z = x
-        for j in range(depth):
-            z = stages[j].encode(z)
-        for j in reversed(range(depth)):
-            lg = stages[j].decode(z)
-            z = BinarizeSTE.apply(torch.tanh(lg)) if j > 0 else lg
-        return z                                # logits en el espacio original
+    class Cascada(nn.Module):
+        def __init__(self, etapas, depth):
+            super().__init__()
+            self.etapas = nn.ModuleList(etapas[:depth]); self.depth = depth
+        def forward(self, x):
+            z = x
+            for j in range(self.depth):
+                z = self.etapas[j].encode(z)
+            for j in reversed(range(self.depth)):
+                lg = self.etapas[j].decode(z)
+                z = BinarizeSTE.apply(torch.tanh(lg)) if j > 0 else lg
+            return z                            # logits en el espacio original
 
+    Xtr_ev = Xtr[:Xte.shape[0]]
     out = []
-    for depth in range(1, len(chain) + 1):      # --- fine-tuning e2e por profundidad ---
-        params = [p for j in range(depth) for p in stages[j].parameters()]
-        opt = torch.optim.AdamW(params, lr=cfg["lr"] * 0.3, weight_decay=1e-4)
-        for ep in range(cfg["ft_epochs"]):
-            perm = torch.randperm(n, device=dev)
-            for i in range(0, n - bs + 1, bs):
-                xb = Xtr[perm[i:i + bs]]
-                with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
-                    loss = bce(run(xb, depth), xb)
-                opt.zero_grad(set_to_none=True)
-                loss.backward()
-                nn.utils.clip_grad_norm_(params, 1.0)
-                opt.step()
-        with torch.no_grad():
-            lg = run(Xte, depth).float()
-            out.append(dict(latent_bits=chain[depth - 1], rate=chain[depth - 1] / dim,
-                            test_ber=ber_hard(lg, Xte),
-                            train_ber=ber_hard(run(Xtr[:cfg["n_test"]], depth).float(),
-                                               Xtr[:cfg["n_test"]]),
-                            **ber_by_confidence(lg, Xte)))
-    return out, None
+    for depth in range(1, len(chain) + 1):      # --- ajuste fino e2e por profundidad ---
+        m = Cascada(copy.deepcopy(stages), depth)
+        m, est_final, info = entrena(m, lambda mm, xb: bce(mm(xb), xb),
+                                     lambda mm: ber_hard(logits_por_bloques(mm, Xva), Xva),
+                                     Xtr, cfg)
+        fin = Cascada(copy.deepcopy(stages), depth); fin.load_state_dict(est_final); fin.eval()
+        out.append(fila(logits_por_bloques(m, Xte), Xte, logits_por_bloques(fin, Xte),
+                        logits_por_bloques(m, Xtr_ev), Xtr_ev, chain[depth - 1], dim, info))
+    return out
 
 
 TRAINERS = {"nested": train_nested, "direct": train_direct, "stacked": train_stacked}
 
 
 # =========================================================================== #
-# 5. BASELINES CLASICOS  (misma escalera, misma vara)
-# =========================================================================== #
-def ber_np(rec, x): return float((np.sign(rec) != np.sign(x)).mean())
-
-
-def baselines_for(Xtr, Xte, regime, side, dim):
-    """PCA+cuantizacion (eigendecomp UNA vez), decimacion hold Y vecino, oraculos."""
-    Xtr = Xtr.cpu().numpy(); Xte = Xte.cpu().numpy()
-    mu = Xtr.mean(0, keepdims=True)
-    C = (Xtr - mu).T @ (Xtr - mu) / (Xtr.shape[0] - 1)
-    _, V = np.linalg.eigh(C); V = V[:, ::-1]               # <- fix v3: una sola vez
-    best = {L: (1.0, "-") for L in LADDER}
-
-    for b in [1, 2, 4]:
-        for L in LADDER:
-            d = L // b
-            if d < 1: continue
-            Vd = V[:, :d]; ztr = (Xtr - mu) @ Vd; zte = (Xte - mu) @ Vd
-            lo, hi = ztr.min(0), ztr.max(0); lev = 2 ** b
-            zq = np.clip(np.round((zte - lo) / np.maximum(hi - lo, 1e-9) * (lev - 1)), 0, lev - 1)
-            rec = (zq / (lev - 1) * (hi - lo) + lo) @ Vd.T + mu
-            e = ber_np(rec, Xte)
-            if e < best[L][0]: best[L] = (e, f"PCA d={d} b={b}")
-
-    if regime in ("markov", "oversamp"):
-        for m in range(2, 33):
-            keep = np.arange(0, dim, m)
-            if len(keep) > max(LADDER): continue
-            hold = keep[np.clip(np.arange(dim) // m, 0, len(keep) - 1)]
-            near = keep[np.argmin(np.abs(np.arange(dim)[:, None] - keep[None, :]), 1)]
-            for idx, nm in ((hold, "hold"), (near, "vecino")):
-                e = ber_np(Xte[:, idx], Xte)
-                for L in LADDER:
-                    if len(keep) <= L and e < best[L][0]:
-                        best[L] = (e, f"decim m={m} ({nm})")
-
-    if regime == "code":
-        b = ((Xte + 1) / 2).astype(np.int32); k = dim // 2
-        for L in LADDER:
-            ns = min(k, L)
-            u = np.zeros((Xte.shape[0], k), np.int32); u[:, :ns] = b[:, :ns]
-            rec = 2.0 * np.concatenate([u, (u @ side["P"]) % 2], 1) - 1.0
-            e = ber_np(rec, Xte)
-            if e < best[L][0]: best[L] = (e, f"oraculo {ns}/{k}")
-
-    return [dict(latent_bits=L, rate=L / dim, baseline_ber=best[L][0],
-                 baseline_metodo=best[L][1]) for L in LADDER]
-
-
-# =========================================================================== #
-# 6. ORQUESTACION (reanudable + sharding)
+# 5. ORQUESTACION (reanudable + sharding)
 # =========================================================================== #
 def job_key(j): return hashlib.md5(json.dumps(j, sort_keys=True).encode()).hexdigest()[:12]
 
@@ -458,107 +428,107 @@ def done_keys(path):
     return {json.loads(l)["key"] for l in open(path) if l.strip()}
 
 
+def append_fsync(path, rows):
+    """Una celda perdida por cache del sistema ya costo 41 celdas (bitacora,
+       15-09-2026). Se sincroniza a disco despues de cada trabajo."""
+    with open(path, "a") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+        f.flush(); os.fsync(f.fileno())
+
+
 def run(cfg, args):
     os.makedirs(cfg["outdir"], exist_ok=True)
     res_path = os.path.join(cfg["outdir"], "v4_resultados.jsonl")
-    bl_path = os.path.join(cfg["outdir"], "v4_baselines.jsonl")
     done = done_keys(res_path)
 
-    jobs = [{"regime": r, "train": t} for r in cfg["regimes"] for t in cfg["trainers"]]
+    jobs = [{"regime": r, "train": t, "seed": s, "cuello": cfg["cuello"],
+             "steps": cfg["steps"], "mode": cfg["mode"]}
+            for s in cfg["seeds"] for r in cfg["regimes"] for t in cfg["trainers"]]
     jobs = [j for i, j in enumerate(jobs) if i % args.num_shards == args.shard]
     print(f"[shard {args.shard}/{args.num_shards}] {len(jobs)} trabajos", flush=True)
 
     print(f"\n{'fuente':10s} {'H(bits)':>8s} {'H/n':>6s} | cota SLB por escalon")
     for r in cfg["regimes"]:
-        _, _, meta, _ = build_dataset(r, 8, 8, cfg["dim"], cfg, cfg["seed"])
+        _, _, meta, _ = build_dataset(r, 8, 8, cfg["dim"], cfg, 0)
         cs = " ".join(f"L{L}:{slb_ber(L/cfg['dim'], meta['H_over_n']):.4f}" for L in LADDER)
         print(f"{r:10s} {meta['entropy_bits']:8.1f} {meta['H_over_n']:6.3f} | {cs}")
 
-    bl_done = done_keys(bl_path)
     for job in jobs:
         key = job_key(job)
         if key in done:
-            print(f"  [skip] {job}", flush=True); continue
+            print(f"  [skip] {job['regime']} {job['train']} seed={job['seed']}", flush=True)
+            continue
         t0 = time.time()
-        Xtr, Xte, meta, side = build_dataset(job["regime"], cfg["n_train"], cfg["n_test"],
-                                             cfg["dim"], cfg, cfg["seed"])
-        bk = job_key({"bl": job["regime"]})
-        if bk not in bl_done:
-            with open(bl_path, "a") as f:
-                for row in baselines_for(Xtr, Xte, job["regime"], side, cfg["dim"]):
-                    f.write(json.dumps({"key": bk, "regime": job["regime"], **row}) + "\n")
-            bl_done.add(bk)
+        Xtr, Xrest, meta, _ = build_dataset(job["regime"], cfg["n_train"],
+                                            cfg["n_val"] + cfg["n_test"], cfg["dim"], cfg,
+                                            job["seed"])
+        dev = cfg["device"]
+        Xva, Xte = Xrest[:cfg["n_val"]].to(dev), Xrest[cfg["n_val"]:].to(dev)
+        Xtr = Xtr.to(dev)
+        torch.manual_seed(job["seed"])
+        c = dict(cfg, seed=job["seed"])
+        rows = TRAINERS[job["train"]](Xtr, Xva, Xte, c)
+        append_fsync(res_path, [{"key": key, "regime": job["regime"],
+                                 "train_mode": job["train"], "seed": job["seed"],
+                                 "cuello": cfg["cuello"], "steps": cfg["steps"],
+                                 "entropy_bits": meta["entropy_bits"],
+                                 "slb_ber": slb_ber(row["rate"], meta["H_over_n"]),
+                                 "segundos": round(time.time() - t0, 1),
+                                 **row} for row in rows])
+        print(f"  [ok] {job['regime']:9s} {job['train']:8s} s{job['seed']} "
+              f"({time.time()-t0:6.1f}s) | " +
+              " ".join(f"L{r['latent_bits']}:{r['test_ber']:.4f}@{r['best_step']}"
+                       for r in rows), flush=True)
+        del Xtr, Xva, Xte, Xrest
+        if dev == "cuda": torch.cuda.empty_cache()
 
-        Xtr, Xte = Xtr.to(cfg["device"]), Xte.to(cfg["device"])
-        torch.manual_seed(cfg["seed"])
-        rows, _ = TRAINERS[job["train"]](Xtr, Xte, cfg)
-        with open(res_path, "a") as f:
-            for row in rows:
-                f.write(json.dumps({"key": key, "regime": job["regime"],
-                                    "train_mode": job["train"],
-                                    "entropy_bits": meta["entropy_bits"],
-                                    "slb_ber": slb_ber(row["rate"], meta["H_over_n"]),
-                                    **row}) + "\n")
-        print(f"  [ok] {job['regime']:10s} {job['train']:8s} ({time.time()-t0:6.1f}s) | " +
-              " ".join(f"L{r['latent_bits']}:{r['test_ber']:.4f}" for r in rows), flush=True)
-        del Xtr, Xte
-        if cfg["device"] == "cuda": torch.cuda.empty_cache()
+
+def cargar_varas(path=VARAS_CSV):
+    v = pd.read_csv(path)
+    return v.rename(columns={"fuente": "regime", "latente_bits": "latent_bits",
+                             "ber_baseline": "vara", "metodo": "vara_metodo"}
+                    )[["regime", "latent_bits", "vara", "vara_metodo"]]
 
 
 def report(outdir):
     res = pd.read_json(os.path.join(outdir, "v4_resultados.jsonl"), lines=True)
-    bl = pd.read_json(os.path.join(outdir, "v4_baselines.jsonl"), lines=True)
-    m = res.merge(bl[["regime", "latent_bits", "baseline_ber", "baseline_metodo"]],
-                  on=["regime", "latent_bits"], how="left")
-    m["gana_baseline"] = m.test_ber < m.baseline_ber
-    m["sobre_slb"] = m.test_ber - m.slb_ber
+    m = res.merge(cargar_varas(), on=["regime", "latent_bits"], how="left")
+    m["gana_vara"] = m.test_ber < m.vara
     m.to_csv(os.path.join(outdir, "v4_tabla.csv"), index=False)
 
-    print("\n=== VIABILIDAD: AE vs vara clasica vs cota (BER de test) ===")
-    cols = ["regime", "train_mode", "latent_bits", "rate", "test_ber",
-            "baseline_ber", "baseline_metodo", "slb_ber", "sobre_slb",
-            "ber_top90", "gana_baseline"]
-    print(m[cols].sort_values(["regime", "train_mode", "latent_bits"]).to_string(index=False))
-
-    regs = sorted(m.regime.unique())
-    fig, axes = plt.subplots(1, len(regs), figsize=(4.2 * len(regs), 4.2), sharey=True)
-    axes = np.atleast_1d(axes)
-    for ax, reg in zip(axes, regs):
-        s = m[m.regime == reg]
-        for tm, g in s.groupby("train_mode"):
-            g = g.sort_values("latent_bits")
-            ax.plot(g.rate, np.maximum(g.test_ber, 1e-5), "o-", label=f"AE {tm}")
-        b = s.drop_duplicates("latent_bits").sort_values("latent_bits")
-        ax.plot(b.rate, np.maximum(b.baseline_ber, 1e-5), "s--", c="tab:orange", label="mejor clasico")
-        ax.plot(b.rate, np.maximum(b.slb_ber, 1e-5), "k:", lw=1.6, label="cota SLB")
-        ax.axhline(1e-2, ls="--", c="green", lw=1, label="1e-2 (FEC)")
-        ax.set_yscale("log"); ax.set_title(reg); ax.set_xlabel("tasa R = L/500")
-        ax.grid(alpha=0.3, which="both")
-    axes[0].set_ylabel("BER (test)"); axes[-1].legend(fontsize=7)
-    fig.suptitle("Mapa de viabilidad: AE vs baseline clasico vs cota teorica")
-    plt.tight_layout()
-    p = os.path.join(outdir, "v4_viabilidad.png")
-    plt.savefig(p, dpi=135); plt.close(); print(f"\n[guardado] {p}")
+    g = (m.groupby(["regime", "train_mode", "latent_bits"])
+          .agg(ber=("test_ber", "mean"), sd=("test_ber", "std"), n=("seed", "nunique"),
+               gana=("gana_vara", "sum"), vara=("vara", "first"),
+               slb=("slb_ber", "first"), top90=("ber_top90", "mean"))
+          .reset_index())
+    g.to_csv(os.path.join(outdir, "v4_resumen.csv"), index=False)
+    print("\n=== BER de test (mejor checkpoint), media +/- sd sobre semillas ===")
+    for _, r in g.iterrows():
+        print(f"{r.regime:9s} {r.train_mode:8s} L={r.latent_bits:3d}  "
+              f"{r.ber:.4f} +/- {0 if np.isnan(r.sd) else r.sd:.4f}  "
+              f"vara {r.vara:.4f}  gana {int(r.gana)}/{r.n}  SLB {r.slb:.4f}")
+    print(f"\n[guardado] {os.path.join(outdir, 'v4_tabla.csv')}, v4_resumen.csv")
 
 
 # =========================================================================== #
-# 7. CONFIG / MAIN
+# 6. CONFIG / MAIN
 # =========================================================================== #
 def get_cfg(a):
-    c = dict(dim=500, k=32, markov_p=0.05, oversample=4, lr=3e-3, seed=0,
-             device=a.device, outdir=a.outdir,
-             regimes=["random", "oversamp", "markov", "lowdim", "code"],
-             trainers=["nested", "direct", "stacked"])
+    c = dict(dim=500, k=32, markov_p=0.05, oversample=4, lr=1e-3, wd=1e-4,
+             device=a.device, outdir=a.outdir, cuello=a.cuello, mode=a.mode,
+             seeds=a.seeds, regimes=a.regimes, trainers=a.trainers)
     if a.mode == "smoke":
-        c.update(n_train=2000, n_test=1000, epochs=3, pre_epochs=2, ft_epochs=2,
-                 batch=256, hidden=128, depth=2, regimes=["oversamp", "code"],
-                 trainers=["nested"])
+        c.update(n_train=2000, n_val=500, n_test=1000, steps=60, batch=256,
+                 hidden=128, depth=2, regimes=["oversamp", "code"], seeds=a.seeds[:1])
     elif a.mode == "quick":
-        c.update(n_train=50000, n_test=10000, epochs=60, pre_epochs=30, ft_epochs=20,
-                 batch=2048, hidden=512, depth=3)
-    else:  # full  (H200)
-        c.update(n_train=400000, n_test=50000, epochs=300, pre_epochs=120, ft_epochs=80,
-                 batch=4096, hidden=1536, depth=4)
+        c.update(n_train=50000, n_val=5000, n_test=10000, steps=3000, batch=2048,
+                 hidden=512, depth=3)
+    else:  # full (H200)
+        c.update(n_train=400000, n_val=20000, n_test=50000, steps=30000, batch=4096,
+                 hidden=1536, depth=4)
+    if a.steps:
+        c["steps"] = a.steps
     return c
 
 
@@ -566,7 +536,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["smoke", "quick", "full"], default="quick")
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--outdir", default="./ae_results_v4")
+    ap.add_argument("--outdir", default=os.path.join(RAIZ, "data", "barrido"))
+    ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3])
+    ap.add_argument("--regimes", nargs="*",
+                    default=["random", "oversamp", "markov", "lowdim", "code"])
+    ap.add_argument("--trainers", nargs="*", default=["nested", "direct"],
+                    choices=list(TRAINERS))
+    ap.add_argument("--cuello", choices=CUELLOS, default="batchnorm")
+    ap.add_argument("--steps", type=int, default=0, help="0 = el del modo")
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--num-shards", type=int, default=1)
     ap.add_argument("--report", action="store_true")
@@ -582,9 +559,13 @@ def main():
         torch.backends.cudnn.allow_tf32 = True
         print(f"[gpu] {torch.cuda.get_device_name(0)}")
     else:
-        torch.set_num_threads(max(1, os.cpu_count() or 1))
+        # maquina compartida: todos los nucleos saturan el servidor y,
+        # con matrices pequenas, ademas van mas lento
+        torch.set_num_threads(min(8, os.cpu_count() or 1))
 
     cfg = get_cfg(a)
+    print(f"[cfg] mode={cfg['mode']} cuello={cfg['cuello']} steps={cfg['steps']} "
+          f"lr={cfg['lr']} seeds={cfg['seeds']} trainers={cfg['trainers']}")
     t0 = time.time()
     run(cfg, a)
     print(f"\nTiempo total: {time.time()-t0:.1f}s  (salidas en {cfg['outdir']})")

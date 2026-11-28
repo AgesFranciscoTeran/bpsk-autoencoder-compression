@@ -36,20 +36,29 @@ try:
     import rbm_stack as R
 except ModuleNotFoundError:
     sys.exit("[!] no encuentro rbm_stack.py: pon este script en la misma carpeta")
-A = R.A          # el arnes (ae2 o ae_telecom_v4) que rbm_stack ya resolvio
+A = R.A          # el arnes validado (ae_telecom_v4) que rbm_stack ya importo
 
-# referencia v4 direct (media de 4 semillas, sin mejor checkpoint) y varas
-V4 = {("markov", 35): 0.1498, ("markov", 125): 0.0501, ("markov", 250): 0.0345,
-      ("lowdim", 250): 0.0653}
-VARA = {("markov", 35): 0.1531, ("markov", 125): 0.0488, ("markov", 250): 0.0250,
-        ("lowdim", 250): 0.0492}
 CASOS = [("markov", 250), ("markov", 125), ("lowdim", 250), ("markov", 35)]
+VARA = R.VARAS   # vara vigente, de data/baselines_clasicos.csv
+
+
+def referencia_v4():
+    """BER del modo direct del barrido principal (data/barrido), si existe.
+       Es solo una referencia impresa: el contraste del experimento es ancho
+       frente a escalera con protocolo identico, no contra este numero."""
+    p = os.path.join(A.RAIZ, "data", "barrido", "v4_resumen.csv")
+    if not os.path.exists(p):
+        return {}
+    import pandas as pd
+    d = pd.read_csv(p)
+    d = d[d.train_mode == "direct"]
+    return {(r.regime, int(r.latent_bits)): float(r.ber) for r in d.itertuples()}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--outdir", default="./confundido")
+    ap.add_argument("--outdir", default=os.path.join(A.RAIZ, "data", "confundido"))
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3])
     ap.add_argument("--ft_steps", type=int, default=30000)
     a = ap.parse_args()
@@ -64,10 +73,12 @@ def main():
     print(f"ft_steps={cfg['ft_steps']}  semillas={a.seeds}  device={dev}")
     print("=" * 78)
 
+    V4 = referencia_v4()
     filas = []
     for fuente, L in CASOS:
         depth = R.LADDER.index(L) + 1
-        print(f"\n[{fuente} L={L}]  v4 direct={V4[(fuente, L)]:.4f}  vara={VARA[(fuente, L)]:.4f}")
+        print(f"\n[{fuente} L={L}]  barrido direct={V4.get((fuente, L), float('nan')):.4f}  "
+              f"vara={VARA[(fuente, L)]:.4f}")
         print(f"    {'seed':>4s} {'modelo':10s} {'mejor':>8s} {'final':>8s} {'inestab.':>9s} {'@step':>6s}")
         for seed in a.seeds:
             Xtr, Xrest, meta, _ = A.build_dataset(fuente, cfg["n_train"], cfg["n_test"] * 2,
@@ -101,7 +112,7 @@ def main():
         an = np.mean([f["mejor"] for f in s if f["modelo"] == "ancho"])
         af = np.mean([f["final"] for f in s if f["modelo"] == "ancho"])
         es = np.mean([f["mejor"] for f in s if f["modelo"] == "escalera"])
-        v4, va = V4[(fuente, L)], VARA[(fuente, L)]
+        v4, va = V4.get((fuente, L), float("nan")), VARA[(fuente, L)]
         # a que se parece mas el MLP ancho con checkpoint?
         d_esc, d_v4 = abs(an - es), abs(an - v4)
         if d_esc < 0.003 and d_v4 > 0.006:

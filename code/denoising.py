@@ -444,7 +444,12 @@ def main():
     ap.add_argument("--bn_batches", type=int, default=100,
                     help="minilotes limpios para recalibrar BatchNorm")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--solo-resumen", action="store_true",
+                    help="no entrena: relee data/denoising/denoising_<fuente>_s<seed>.json, "
+                         "actualiza la vara a la vigente y regenera el resumen")
     a = ap.parse_args()
+    if a.solo_resumen:
+        return solo_resumen(a)
     a.fuentes = a.fuentes.split(",")
     a.L = [int(x) for x in a.L.split(",")] if a.L else []
     a.p = [float(x) for x in a.p.split(",")]
@@ -477,6 +482,35 @@ def main():
     veredictos = resumen(filas, a)
     procedencia(cfg, a, veredictos)
     print(f"\nescrito en {SALIDA}/")
+
+
+def solo_resumen(a):
+    """
+    La columna `vara` es una referencia, no una medicion: se estampaba al
+    correr. Los JSON de septiembre llevan la vara de antes del recalculo con
+    Lloyd-Max (lowdim L=70: 0.1776 en vez de 0.0977). Aqui se re-estampa con
+    la vigente, en los JSON por semilla y en el resumen; las mediciones no se
+    tocan.
+    """
+    import glob
+    rutas = sorted(glob.glob(os.path.join(SALIDA, "denoising_*_s*.json")))
+    if not rutas:
+        sys.exit(f"no hay JSON por semilla en {SALIDA}")
+    filas, cambios = [], 0
+    for ruta in rutas:
+        d = json.load(open(ruta))
+        for r in d["filas"]:
+            nueva = VARAS.get((r["fuente"], r["L"]), float("nan"))
+            if not (r.get("vara") == nueva or (np.isnan(nueva) and r.get("vara") is None)):
+                cambios += 1
+            r["vara"] = nueva
+            filas.append(r)
+        d["vara_origen"] = "data/baselines_clasicos.csv (Lloyd-Max)"
+        json.dump(d, open(ruta, "w"), indent=1)
+    print(f"{len(rutas)} archivos, {len(filas)} filas, vara actualizada en {cambios} filas")
+    a.modo = filas[0]["modo"]
+    a.p = sorted({r["p"] for r in filas})
+    resumen(filas, a)
 
 
 if __name__ == "__main__":

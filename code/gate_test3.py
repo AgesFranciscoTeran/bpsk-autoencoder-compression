@@ -25,15 +25,16 @@ Este script cambia tres cosas frente al gate 2:
     la explosion, asi que se prueba con y sin.
 
 Uso:
-    python3 gate_test3.py --device cuda --epochs 600 --lr 1e-3
+    python3 code/gate_test3.py --device cuda --epochs 600 --lr 1e-3
+    # -> data/calibracion/gate_test3_s<seed>.json
 """
-import argparse, copy, time
+import argparse, copy, json, os, time
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import ae2 as A
+import ae_telecom_v4 as A
 
 VARIANTES = ["tanh", "layernorm", "layernorm_sinafin", "batchnorm_sinafin"]
 
@@ -88,6 +89,7 @@ def corre(variante, Xtr, Xva, Xte, cfg):
                                               pct_start=0.1)
     amp = (dev == "cuda")
     mejor = {"val": 1.0, "ep": 0, "estado": None}
+    curva = []
     cada = max(1, cfg["epochs"] // 20)
 
     print(f"\n  --- {variante} ---")
@@ -111,14 +113,18 @@ def corre(variante, Xtr, Xva, Xte, cfg):
             if d["ber"] < mejor["val"]:
                 mejor = {"val": d["ber"], "ep": ep,
                          "estado": copy.deepcopy(m.state_dict())}
+            curva.append(dict(ep=ep, **d))
             print(f"    {ep:5d} {d['ber']:8.4f} {d['u_gt1']*100:6.1f}% "
                   f"{d['pre_gt3']*100:7.1f}% {d['pre_max']:8.1f} {d['vivos']*100:6.1f}%")
 
-    final_te = evalua(m, Xte)["ber"]
+    fin = evalua(m, Xte)
     m.load_state_dict(mejor["estado"])
-    mejor_te = evalua(m, Xte)["ber"]
-    return dict(variante=variante, final_test=final_te, mejor_test=mejor_te,
-                mejor_val=mejor["val"], mejor_ep=mejor["ep"])
+    mej = evalua(m, Xte)
+    return dict(variante=variante, final_test=fin["ber"], mejor_test=mej["ber"],
+                mejor_val=mejor["val"], mejor_ep=mejor["ep"],
+                final_pre_max=fin["pre_max"], final_vivos=fin["vivos"],
+                final_u_gt1=fin["u_gt1"], mejor_pre_max=mej["pre_max"],
+                curva=curva)
 
 
 def main():
@@ -130,7 +136,9 @@ def main():
     ap.add_argument("--latent", type=int, default=250)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--variantes", nargs="*", default=VARIANTES)
+    ap.add_argument("--outdir", default=os.path.join(A.RAIZ, "data", "calibracion"))
     a = ap.parse_args()
+    os.makedirs(a.outdir, exist_ok=True)
     dev = a.device if (a.device == "cpu" or torch.cuda.is_available()) else "cpu"
 
     cfg = dict(dim=500, k=32, markov_p=0.05, oversample=4, device=dev,
@@ -158,6 +166,11 @@ def main():
               f"mejor(test)={r['mejor_test']:.4f} @ep{r['mejor_ep']}  "
               f"({time.time()-t0:.0f}s)")
 
+    ruta = os.path.join(a.outdir, f"gate_test3_s{a.seed}.json")
+    json.dump(dict(cfg={k: v for k, v in cfg.items()}, resultados=res),
+              open(ruta, "w"), indent=1)
+    print(f"\n[guardado] {ruta}")
+
     print("\n" + "=" * 76)
     print(f"{'variante':>20s} {'final':>9s} {'mejor':>9s} {'@ep':>6s} "
           f"{'destruccion':>12s} {'veredicto':>10s}")
@@ -178,8 +191,8 @@ def main():
         if estables:
             print(f"  Estables (no se destruyen): "
                   f"{', '.join(r['variante'] for r in estables)}")
-            print("  -> Usar una de estas en el barrido. Añadir validacion +")
-            print("     mejor checkpoint a ae2.py y relanzar.")
+            print("  -> Usar una de estas en el barrido, con validacion +")
+            print("     mejor checkpoint (ae_telecom_v4.py ya lo hace).")
         else:
             print("  Ninguna es estable: todas se destruyen tras alcanzar el optimo.")
             print("  -> El mejor checkpoint es OBLIGATORIO en el barrido, no opcional.")

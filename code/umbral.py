@@ -48,7 +48,7 @@ def evalua(m, X):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--outdir", default="./umbral")
+    ap.add_argument("--outdir", default=os.path.join(R.A.RAIZ, "data", "umbral"))
     ap.add_argument("--fuente", default="markov")
     ap.add_argument("--L", type=int, default=250)
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3])

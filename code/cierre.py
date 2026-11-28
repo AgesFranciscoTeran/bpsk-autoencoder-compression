@@ -18,13 +18,15 @@ CIERRE DEL PROYECTO -- tres experimentos.
                     fijas: si se fijan epocas, mas datos = mas pasos y no se
                     distingue el efecto de los datos del de la optimizacion.
 
-Config validada del proyecto: BatchNorm1d(affine=False) + lr=1e-3.
+Config validada del proyecto: BatchNorm1d(affine=False) + lr=1e-3, pasos fijos,
+validacion separada y mejor checkpoint (el bucle `entrena` de ae_telecom_v4.py,
+compartido con el barrido principal). La vara se lee de data/baselines_clasicos.csv.
 
 Uso:
-    python3 cierre.py --stage paridad --device cuda
-    python3 cierre.py --stage conv    --device cuda
-    python3 cierre.py --stage datos   --device cuda
-    python3 cierre.py --stage all     --device cuda --outdir ./cierre
+    python3 code/cierre.py --stage paridad --device cuda
+    python3 code/cierre.py --stage conv    --device cuda --seeds 0 1 2 3
+    python3 code/cierre.py --stage datos   --device cuda
+    python3 code/cierre.py --stage all     --device cuda      # -> data/cierre/
 """
 import argparse, json, os, time
 import numpy as np
@@ -32,7 +34,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import ae2 as A
+import ae_telecom_v4 as A
 
 
 # =========================================================================== #
@@ -143,31 +145,29 @@ class ConvAE(nn.Module):
         return self.decode(self.encode(x))
 
 
-def entrena(model, Xtr, Xte, cfg, pasos=None):
+def entrena(model, Xtr, Xva, Xte, cfg, pasos=None):
+    """El bucle validado del arnes: pasos fijos, mejor checkpoint por
+       validacion. Devuelve el BER de test en ese checkpoint y la info."""
+    model = model.to(cfg["device"])
+    c = dict(cfg, steps=pasos or cfg["steps"])
+    model, _, info = A.entrena(
+        model, lambda m, xb: A.bce(m(xb), xb),
+        lambda m: A.ber_hard(A.logits_por_bloques(m, Xva), Xva), Xtr, c)
+    return A.ber_hard(A.logits_por_bloques(model, Xte), Xte), info
+
+
+def particion(fuente, n_train, cfg, seed):
+    """train / val / test con la misma fuente; val decide el checkpoint."""
     dev = cfg["device"]
-    model = model.to(dev)
-    n, bs = Xtr.shape[0], cfg["batch"]
-    spe = max(1, n // bs)
-    total = pasos if pasos else cfg["epochs"] * spe
-    epochs = max(1, int(np.ceil(total / spe)))
-    opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=1e-4)
-    sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"],
-                                              total_steps=total, pct_start=0.1)
-    hechos = 0
-    for ep in range(epochs):
-        model.train()
-        perm = torch.randperm(n, device=dev)
-        for i in range(0, n - bs + 1, bs):
-            if hechos >= total: break
-            xb = Xtr[perm[i:i + bs]]
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=(dev == "cuda")):
-                loss = F.binary_cross_entropy_with_logits(model(xb), (xb + 1) * 0.5)
-            opt.zero_grad(set_to_none=True); loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step(); sch.step(); hechos += 1
-    model.eval()
-    with torch.no_grad():
-        return A.ber_hard(model(Xte).float(), Xte), hechos
+    Xtr, Xrest, meta, _ = A.build_dataset(fuente, n_train, cfg["n_val"] + cfg["n_test"],
+                                          500, cfg, seed)
+    return (Xtr.to(dev), Xrest[:cfg["n_val"]].to(dev), Xrest[cfg["n_val"]:].to(dev), meta)
+
+
+def leer_jsonl(ruta):
+    if not os.path.exists(ruta):
+        return []
+    return [json.loads(l) for l in open(ruta) if l.strip()]
 
 
 def stage_conv(cfg, out):
@@ -176,40 +176,40 @@ def stage_conv(cfg, out):
     print("  Prediccion: gana en oversamp (periodo 4) y markov (correlacion local).")
     print("  CONTROL: no debe cambiar nada en lowdim ni code (W y P son aleatorias,")
     print("  no hay localidad que explotar). Si cambia ahi, algo esta mal.\n")
-    print(f"{'fuente':9s} {'L':>4s} {'MLP':>9s} {'Conv':>9s} {'vara':>9s} {'mejora':>9s}  gana?")
-    filas = []
-    for fuente in cfg["conv_fuentes"]:
-        Xtr, Xte, meta, _ = A.build_dataset(fuente, cfg["n_train"], cfg["n_test"],
-                                            500, cfg, cfg["seed"])
-        Xtr, Xte = Xtr.to(dev), Xte.to(dev)
-        for L in cfg["conv_latentes"]:
-            torch.manual_seed(cfg["seed"])
-            m1 = A.PlainAE(500, L, 500, cfg["hidden"], cfg["depth"])
-            b1, _ = entrena(m1, Xtr, Xte, cfg)
-            del m1
+    print(f"{'fuente':9s} {'L':>4s} {'s':>2s} {'MLP':>9s} {'Conv':>9s} {'vara':>9s} {'mejora':>9s}")
+    ruta = os.path.join(out, "conv.jsonl")
+    hechos = {(r["fuente"], r["L"], r["seed"]) for r in leer_jsonl(ruta)}
+    for seed in cfg["seeds"]:
+        for fuente in cfg["conv_fuentes"]:
+            if all((fuente, L, seed) in hechos for L in cfg["conv_latentes"]):
+                continue
+            Xtr, Xva, Xte, _ = particion(fuente, cfg["n_train"], cfg, seed)
+            for L in cfg["conv_latentes"]:
+                if (fuente, L, seed) in hechos:
+                    continue
+                torch.manual_seed(seed)
+                b1, i1 = entrena(A.PlainAE(500, L, 500, cfg["hidden"], cfg["depth"]),
+                                 Xtr, Xva, Xte, cfg)
+                torch.manual_seed(seed)
+                b2, i2 = entrena(ConvAE(500, L), Xtr, Xva, Xte, cfg)
+                vara = cfg["varas"].get((fuente, L), float("nan"))
+                mej = (b1 - b2) / max(b1, 1e-12) * 100
+                print(f"{fuente:9s} {L:4d} {seed:2d} {b1:9.4f} {b2:9.4f} {vara:9.4f} {mej:8.1f}%",
+                      flush=True)
+                A.append_fsync(ruta, [dict(fuente=fuente, L=L, seed=seed, ber_mlp=b1,
+                                           ber_conv=b2, vara=vara, mejora_pct=mej,
+                                           best_step_mlp=i1["best_step"],
+                                           best_step_conv=i2["best_step"])])
+                if dev == "cuda": torch.cuda.empty_cache()
+            del Xtr, Xva, Xte
             if dev == "cuda": torch.cuda.empty_cache()
-            torch.manual_seed(cfg["seed"])
-            m2 = ConvAE(500, L)
-            b2, _ = entrena(m2, Xtr, Xte, cfg)
-            del m2
-            if dev == "cuda": torch.cuda.empty_cache()
-            vara = cfg["varas"].get((fuente, L), float("nan"))
-            mej = (b1 - b2) / max(b1, 1e-12) * 100
-            g = "SI" if b2 < vara else "no"
-            print(f"{fuente:9s} {L:4d} {b1:9.4f} {b2:9.4f} {vara:9.4f} {mej:8.1f}%  {g}")
-            filas.append(dict(fuente=fuente, L=L, ber_mlp=b1, ber_conv=b2,
-                              vara=vara, mejora_pct=mej))
-        del Xtr, Xte
-        if dev == "cuda": torch.cuda.empty_cache()
-    json.dump(filas, open(os.path.join(out, "conv.json"), "w"), indent=1)
+    filas = leer_jsonl(ruta)
 
-    print("\n  CONTROL:")
-    for f in ("lowdim", "code"):
-        r = [x for x in filas if x["fuente"] == f]
+    print("\n  Mejora media de la convolucion por fuente (media sobre L y semillas):")
+    for f in cfg["conv_fuentes"]:
+        r = [x["mejora_pct"] for x in filas if x["fuente"] == f]
         if r:
-            m = np.mean([x["mejora_pct"] for x in r])
-            print(f"    {f:8s}: mejora media {m:+.1f}%  "
-                  f"{'(esperado ~0: control OK)' if abs(m) < 10 else '(INESPERADO: revisar)'}")
+            print(f"    {f:9s} {np.mean(r):+6.1f}%  (n={len(r)})")
     return filas
 
 
@@ -224,31 +224,29 @@ def stage_datos(cfg, out):
     dev = cfg["device"]
     print(f"\n{'='*74}\nETAPA 3 - ESCALADO DE DATOS (lowdim L=70), pasos FIJOS\n{'='*74}")
     print(f"  pasos fijos = {cfg['pasos_fijos']} en todas las corridas\n")
-    print(f"{'n_train':>10s} {'BER':>9s} {'vs 200k':>9s} {'pasos':>8s} {'epocas eq':>10s}")
-    filas = []
-    base = None
+    print(f"{'n_train':>10s} {'s':>2s} {'BER':>9s} {'@step':>7s} {'epocas eq':>10s}")
+    ruta = os.path.join(out, "datos.jsonl")
+    hechos = {(r["n_train"], r["seed"]) for r in leer_jsonl(ruta)}
+    for seed in cfg["seeds"]:
+        for n_tr in cfg["datos_n"]:
+            if (n_tr, seed) in hechos:
+                continue
+            Xtr, Xva, Xte, _ = particion("lowdim", n_tr, cfg, seed)
+            torch.manual_seed(seed)
+            m = A.PlainAE(500, 70, 500, cfg["hidden"], cfg["depth"])
+            b, info = entrena(m, Xtr, Xva, Xte, cfg, pasos=cfg["pasos_fijos"])
+            eq = cfg["pasos_fijos"] * cfg["batch"] / n_tr
+            print(f"{n_tr:10d} {seed:2d} {b:9.4f} {info['best_step']:7d} {eq:10.1f}", flush=True)
+            A.append_fsync(ruta, [dict(n_train=n_tr, seed=seed, ber=b, pasos=cfg["pasos_fijos"],
+                                       epocas_equiv=eq, **info)])
+            del Xtr, Xva, Xte, m
+            if dev == "cuda": torch.cuda.empty_cache()
+    filas = leer_jsonl(ruta)
     for n_tr in cfg["datos_n"]:
-        Xtr, Xte, meta, _ = A.build_dataset("lowdim", n_tr, cfg["n_test"],
-                                            500, cfg, cfg["seed"])
-        Xtr, Xte = Xtr.to(dev), Xte.to(dev)
-        torch.manual_seed(cfg["seed"])
-        m = A.PlainAE(500, 70, 500, cfg["hidden"], cfg["depth"])
-        b, pasos = entrena(m, Xtr, Xte, cfg, pasos=cfg["pasos_fijos"])
-        if base is None: base = b
-        eq = pasos / max(1, n_tr // cfg["batch"])
-        print(f"{n_tr:10d} {b:9.4f} {(b-base)/base*100:8.1f}% {pasos:8d} {eq:10.1f}")
-        filas.append(dict(n_train=n_tr, ber=b, pasos=pasos, epocas_equiv=eq))
-        del Xtr, Xte, m
-        if dev == "cuda": torch.cuda.empty_cache()
-    json.dump(filas, open(os.path.join(out, "datos.json"), "w"), indent=1)
-
-    b = [f["ber"] for f in filas]
-    if len(b) > 1:
-        ult = (b[-2] - b[-1]) / max(b[-2], 1e-12) * 100
-        print(f"\n  Mejora del ultimo salto: {ult:.1f}%")
-        print("  -> " + ("NO ha saturado: mas datos siguen ayudando."
-                         if ult > 2 else
-                         "SATURADO: mas datos ya no aportan; el limite es otro."))
+        b = [f["ber"] for f in filas if f["n_train"] == n_tr]
+        if b:
+            sd = np.std(b, ddof=1) if len(b) > 1 else 0.0
+            print(f"  n_train={n_tr:8d}: {np.mean(b):.4f} +/- {sd:.4f}  (n={len(b)})")
     return filas
 
 
@@ -258,31 +256,38 @@ def main():
     ap.add_argument("--stage", default="all",
                     choices=["all", "paridad", "conv", "datos"])
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--outdir", default="./cierre")
-    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--outdir", default=os.path.join(A.RAIZ, "data", "cierre"))
+    ap.add_argument("--seed", type=int, default=0, help="semilla de la etapa paridad")
+    ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3],
+                    help="semillas de las etapas conv y datos")
+    ap.add_argument("--quick", action="store_true",
+                    help="humo: pasos cortos; escribe en <outdir>_smoke por construccion")
     a = ap.parse_args()
     dev = a.device if (a.device == "cpu" or torch.cuda.is_available()) else "cpu"
+    if a.quick:
+        a.outdir = a.outdir.rstrip("/") + "_smoke"
     os.makedirs(a.outdir, exist_ok=True)
     if dev == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = True
 
+    v = A.cargar_varas()
     cfg = dict(
         dim=500, k=32, markov_p=0.05, oversample=4, device=dev, seed=a.seed,
-        hidden=1536, depth=4, batch=4096, lr=1e-3, epochs=300,
-        n_train=400000, n_test=40000,
+        seeds=a.seeds, hidden=1536, depth=4, batch=4096, lr=1e-3, wd=1e-4,
+        steps=30000, n_train=400000, n_val=20000, n_test=40000,
         # etapa 1
         par_nin=[10, 100, 500], par_grados=[1, 2, 3, 4],
         par_train=400000, par_epochs=60,
         # etapa 2
         conv_fuentes=["oversamp", "markov", "lowdim", "code"],
         conv_latentes=[70, 125],
-        varas={("oversamp", 70): 0.2330, ("oversamp", 125): 0.0000,
-               ("markov", 70): 0.0914, ("markov", 125): 0.0488,
-               ("lowdim", 70): 0.1861, ("lowdim", 125): 0.0613,
-               ("code", 70): 0.3787, ("code", 125): 0.3339},
+        varas={(r.regime, int(r.latent_bits)): float(r.vara) for r in v.itertuples()},
         # etapa 3
         datos_n=[200000, 400000, 800000, 1600000], pasos_fijos=30000,
     )
+    if a.quick:
+        cfg.update(steps=200, pasos_fijos=200, n_train=20000, par_train=20000, par_epochs=1,
+                   par_nin=[10], datos_n=[20000, 40000], seeds=a.seeds[:1])
     print(f"[device] {dev}" + (f" ({torch.cuda.get_device_name(0)})" if dev == "cuda" else ""))
     t0 = time.time()
     if a.stage in ("all", "paridad"): stage_paridad(cfg, a.outdir)

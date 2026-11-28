@@ -50,26 +50,23 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-# El arnes se llama ae2.py en el servidor y ae_telecom_v4.py en el repo.
-# Solo se usan build_dataset, BinarizeSTE y ber_hard, identicas en ambos.
-try:
-    import ae2 as A
-except ModuleNotFoundError:
-    import ae_telecom_v4 as A
+# El arnes validado del proyecto. Solo se usan build_dataset, BinarizeSTE,
+# ber_hard y cargar_varas.
+import ae_telecom_v4 as A
 
-for _s in ("build_dataset", "BinarizeSTE", "ber_hard"):
+for _s in ("build_dataset", "BinarizeSTE", "ber_hard", "cargar_varas"):
     if not hasattr(A, _s):
         raise ImportError(f"el arnes importado ({A.__file__}) no expone {_s}")
 
 LADDER = [250, 125, 70, 35]
 ARMS = ["ladder_random", "stacked_ae", "stacked_rbm"]
 
-# Varas clasicas (mejor metodo con el mismo numero de bits), de 03-resultados.md.
-# Completar desde data/ los escalones que falten; NaN = sin referencia.
-VARAS = {
-    ("lowdim", 70): 0.1861, ("lowdim", 35): 0.1954,
-    ("markov", 70): 0.0914, ("markov", 35): 0.1531,
-}
+# Varas clasicas vigentes (Lloyd-Max), leidas de data/baselines_clasicos.csv.
+# Antes vivian aqui escritas a mano con los valores retractados del cuantizador
+# min/max (lowdim L=70: 0.1861 en vez de 0.0977); una constante asi sobrevive a
+# cualquier correccion del texto, por eso ya no existe.
+VARAS = {(r.regime, int(r.latent_bits)): float(r.vara)
+         for r in A.cargar_varas().itertuples()}
 
 
 # =========================================================================== #
@@ -215,7 +212,8 @@ def train_ae_stage(V, n_h, cfg, gen):
     """
     dev = V.device
     n, n_v = V.shape
-    torch.manual_seed(int(torch.randint(0, 2**31 - 1, (1,), generator=gen)))
+    torch.manual_seed(int(torch.randint(0, 2**31 - 1, (1,), generator=gen,
+                                        device=gen.device)))
     enc = nn.Linear(n_v, n_h).to(dev)
     dec = nn.Linear(n_h, n_v).to(dev)
     opt = torch.optim.Adam(list(enc.parameters()) + list(dec.parameters()),
@@ -412,7 +410,7 @@ def resumen(filas, cfg, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--outdir", default="./rbm_stack")
+    ap.add_argument("--outdir", default=os.path.join(A.RAIZ, "data", "rbm_stack"))
     ap.add_argument("--fuentes", nargs="*", default=["lowdim", "markov", "code"])
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3])
     ap.add_argument("--arms", nargs="*", default=ARMS)

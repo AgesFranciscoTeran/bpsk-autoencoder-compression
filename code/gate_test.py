@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import ae2 as A          # reutiliza BinarizeSTE, mlp y el generador de fuentes
+import ae_telecom_v4 as A          # reutiliza BinarizeSTE, mlp y el generador de fuentes
 
 
 class Enc(nn.Module):
