@@ -862,7 +862,8 @@ def p_config(pdf):
 def main():
     out = SALIDA
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    with PdfPages(out) as pdf:
+    # sin fecha de creacion: regenerar el PDF con los mismos datos da el mismo archivo
+    with PdfPages(out, metadata={"CreationDate": None}) as pdf:
         for f in (p_portada, p_historia, p_cadena, p_bits, p_fuentes, p_cotas, p_zona,
                   p_canal, p_anidado, p_escala, p_victorias, p_frontera, p_pretrain,
                   p_numero, p_code, p_paridad, p_redundancia, p_predicciones,
