@@ -10,6 +10,13 @@ con respuesta conocida, y los resultados de autoencoder se reportan sobre
 **cuatro semillas independientes** que varían tanto la instancia de la fuente
 como la inicialización del modelo.
 
+**Reproducción de noviembre de 2026.** Todas las cifras de autoencoder de esta
+página salen de la reproducción completa con el arnés publicado (ver la entrada
+del 28-11-2026 en la [bitácora](00-bitacora.md)), salvo las de enmascarado y del
+factorial, que no se re-ejecutaron. Los datos crudos por semilla están en
+`data/` y cada tabla la imprime `code/tablas_resultados.py`. Donde una cifra
+cambió respecto a la versión de septiembre, se indica.
+
 ---
 
 ## La respuesta
@@ -31,10 +38,12 @@ dudoso. Ver «El punto que roza el umbral».
 | Marginal | BER < 10⁻¹ | 7/20 |
 | Inservible | BER ≥ 10⁻¹ | 13/20 |
 
-Los dos que pasan son `oversamp` a 125 y 250 bits, donde un *sample-and-hold* de
-tres líneas consigue lo mismo. El mejor resultado sobre estructura no trivial es
-`markov` a 250 bits: BER 0.0344, es decir **17 bits errados de cada 500**,
-equivalente a un enlace BPSK sin codificar a 2.2 dB.
+*(Barrido principal, MLP ancho en modo `direct`, media de 4 semillas.)* Los dos
+que pasan son `oversamp` a 125 y 250 bits, donde un *sample-and-hold* de tres
+líneas consigue lo mismo. El mejor resultado del barrido sobre estructura no
+trivial es `markov` a 250 bits: BER 0.0304, es decir **15 bits errados de cada
+500**, equivalente a un enlace BPSK sin codificar a 2.5 dB. *(Septiembre: 0.0344;
+el cuello validado lo mejora.)*
 
 Con escalera estrecha y preentrenamiento RBM (ver más abajo), ese mismo punto
 baja a **0.0107** — a siete diezmilésimas del umbral. Sugiere que la
@@ -44,25 +53,37 @@ inviabilidad es de las tasas agresivas, no de todo el mapa.
 
 ## Pero hay una franja donde sí superan a lo clásico
 
-Seis configuraciones ganan al mejor método clásico en **4 de 4 semillas**, con
-la vara recalculada (ver «La vara estaba débil», más abajo):
+Siete puntos de operación tienen al menos una arquitectura que gana al mejor
+método clásico en **4 de 4 semillas**, con la vara recalculada (ver «La vara
+estaba débil», más abajo). Se da la mejor de las que ganan en todas las semillas:
 
-| fuente | L | autoencoder | vara | margen |
+| fuente | L | autoencoder | arquitectura | vara | margen | arquitecturas que ganan 4/4 |
+|---|---|---|---|---|---|---|
+| `markov` | 250 | **0.0107** | escalera + RBM | 0.0250 | **+0.0143** (57 %) | 3 |
+| `markov` | 125 | 0.0441 | escalera + RBM | 0.0490 | +0.0049 (10 %) | 3 |
+| `markov` | 70 | 0.0838 | escalera + AE | 0.0915 | +0.0077 (8 %) | 3 |
+| `markov` | 35 | 0.1418 | escalera + AE | 0.1529 | +0.0111 (7 %) | 3 |
+| `lowdim` | 250 | 0.0369 | escalera + RBM | 0.0403 | +0.0034 (8 %) | 3 |
+| `lowdim` | 35 | 0.1833 | escalera + AE | 0.1932 | +0.0099 (5 %) | 3 |
+| `oversamp` | 70 | 0.2198 | MLP ancho `direct` | 0.2277 | +0.0079 (3 %) | 2 |
+
+La tabla completa, con todas las arquitecturas en todos los puntos, está en la
+sección 5.2 del [informe técnico](technical-report.md). Fuera de la reproducción
+hay un punto más: el enmascarado con *p* = 0.10 da 0.0346 en `lowdim` L=250
+(ver «El denoising»).
+
+Y dos puntos **pierden** con todas las arquitecturas, ambos en la zona media de
+`lowdim`:
+
+| fuente | L | mejor autoencoder | vara | |
 |---|---|---|---|---|
-| `markov` | 250 | **0.0107** | 0.0250 | **+0.0143** (57 %) |
-| `lowdim` | 35 | 0.1870 | 0.1932 | +0.0062 |
-| `lowdim` | 250 | 0.0346 | 0.0403 | +0.0057 |
-| `markov` | 35 | 0.1498 | 0.1529 | +0.0031 |
-| `markov` | 125 | 0.0464 | 0.0490 | +0.0026 |
-| `markov` | 70 | 0.0902 | 0.0915 | +0.0013 |
+| `lowdim` | 70 | 0.1057 (MLP ancho) | **0.0977** | pierde por 0.0080 |
+| `lowdim` | 125 | 0.0596 (MLP ancho) | **0.0513** | pierde por 0.0083 |
 
-Y dos configuraciones **pierden** con la vara corregida, ambas en la zona media
-de `lowdim`:
-
-| fuente | L | autoencoder | vara | |
-|---|---|---|---|---|
-| `lowdim` | 70 | 0.1051 | **0.0977** | pierde por 0.0074 |
-| `lowdim` | 125 | 0.0607 | **0.0513** | pierde por 0.0094 |
+*(Septiembre: `markov` L=35 y L=70 se atribuían al MLP ancho con 0.1498 y
+0.0902; con el protocolo validado el MLP ancho gana ahí también, con 0.1474 y
+0.0881, pero el preentrenamiento AE lo supera. `oversamp` L=70 solo lo ganaba la
+convolución.)*
 
 El patrón que queda es más nítido que el anterior:
 
@@ -81,10 +102,13 @@ roza el umbral operativo. El mejor resultado es también el más útil.
 
 ### Control negativo
 
-`random nested` L=250 gana en 1 de 4 semillas, con la varianza más alta de toda
-la tabla (0.2453 a 0.2611, sd 0.0066). Es ruido oscilando alrededor de la vara,
-que es exactamente lo que debe ocurrir sobre datos incompresibles. Una victoria
-consistente ahí habría invalidado el experimento.
+`random` pierde contra la vara en **todos** los puntos, modos y semillas (por
+ejemplo, `direct` L=250: 0.2502 frente a 0.2471), y su brecha entre
+entrenamiento y prueba es positiva (+0.0102): la red memoriza y no generaliza.
+Es lo que debe ocurrir sobre datos incompresibles; una victoria consistente ahí
+habría invalidado el experimento. *(Septiembre: `random nested` L=250 ganaba en
+1 de 4 semillas, con sd 0.0066; en la reproducción la sd máxima de `nested` es
+0.0013.)*
 
 ---
 
@@ -147,31 +171,35 @@ validación— sobre 4 semillas:
 
 | caso | vara | MLP ancho | escalera | quién gana a la vara |
 |---|---|---|---|---|
-| markov L=35 | 0.1531 | **0.1564** | 0.1979 | ninguno, con este protocolo |
-| markov L=125 | 0.0488 | 0.0614 | **0.0464** | escalera |
-| markov L=250 | 0.0250 | 0.0288 | **0.0135** | escalera, por 46 % |
-| lowdim L=250 | 0.0492 | 0.0553 | **0.0386** | escalera |
+| markov L=35 | 0.1529 | **0.1471** (4/4) | 0.1979 (0/4) | MLP ancho |
+| markov L=125 | 0.0490 | 0.0502 (0/4) | **0.0464** (4/4) | escalera |
+| markov L=250 | 0.0250 | 0.0308 (0/4) | **0.0135** (4/4) | escalera, por 46 % |
+| lowdim L=250 | 0.0403 | 0.0526 (0/4) | **0.0386** (4/4) | escalera |
 
 **Interacción arquitectura–tasa.** A tasa agresiva (L=35) el MLP ancho gana por
-0.04; a tasas holgadas (L ≥ 125) la escalera gana por ~0.015. El signo se
+0.05; a tasas holgadas (L ≥ 125) la escalera gana por 0.004–0.017. El signo se
 invierte. Hipótesis: cuando el cuello es apretado la capacidad ayuda; cuando
 sobra, el MLP ancho encuentra soluciones peores y la escalera —que ya comprime
 en su primera capa— no tiene con qué sobreajustar.
 
 **La escalera es estable; el MLP ancho no.** Diferencia entre BER final y BER al
-mejor checkpoint: +0.0000 en las 16 corridas de la escalera; hasta +0.009 en el
-MLP ancho, que en `markov` L=35 alcanza su pico en el paso 750 de 30 000 y luego
-se degrada. Los resultados de v4 a tasas altas medían el MLP ancho degradado,
-pero corregir eso explica solo un tercio de la brecha; el resto es arquitectura.
+mejor checkpoint: como mucho +0.0004 en las 16 corridas de la escalera, que
+alcanza su mejor punto pasado el paso 28 000; hasta +0.0118 en el MLP ancho, cuyo
+mejor checkpoint llega en la mediana entre los pasos 4 875 y 21 750 según el
+caso. Sin selección de checkpoint, el MLP ancho parecería peor de lo que es.
 
 **Consecuencia sobre el mapa.** Con la arquitectura elegida por tasa, el
 autoencoder supera a la vara clásica en `markov` a **todas** las tasas y en
-`lowdim` a tres de cuatro. Elegir arquitectura por punto es un ajuste y debe
+`lowdim` en los dos extremos. Elegir arquitectura por punto es un ajuste y debe
 reportarse como tal; cada punto está validado sobre 4 semillas.
 
-**Una victoria previa se rebaja.** `markov` L=35 con el MLP ancho ganaba en v4
-por 4σ; con este protocolo pierde (0.1564 contra 0.1531). Es sensible al
-protocolo de entrenamiento. Con preentrenamiento sí es robusta.
+**Una victoria que se había rebajado, recuperada.** En septiembre, `markov` L=35
+con el MLP ancho perdía con este protocolo (0.1564 contra 0.1531) y se concluyó
+que era sensible al protocolo. En la reproducción, con el cuello validado
+(BatchNorm sin afín), gana en 4/4 semillas: 0.1471 aquí y 0.1474 en el barrido.
+El MLP ancho de septiembre venía de `ae2.py`, y no se puede establecer qué cuello
+usaba (ver la bitácora del 28-11-2026); la explicación más probable de la
+diferencia es esa.
 
 ---
 
@@ -185,28 +213,45 @@ La reproducción fiel —**RBM con divergencia contrastiva**, decoder `Wᵀ`, o
 autoencoder superficial por capa sobre activaciones continuas— sobre la
 escalera estrecha, 4 semillas:
 
-| caso | aleatoria | pre. AE | pre. RBM | mejora |
-|---|---|---|---|---|
-| lowdim L=35 | 0.2610 | **0.1833** | 0.1911 | 29.8 % |
-| lowdim L=70 | 0.1376 | **0.1140** | 0.1146 | 17.2 % |
-| lowdim L=250 | 0.0386 | 0.0394 | **0.0369** | 4.4 % |
-| markov L=35 | 0.1979 | **0.1418** | 0.1732 | 28.3 % |
-| markov L=70 | 0.1010 | **0.0838** | 0.0891 | 17.0 % |
-| markov L=250 | 0.0135 | 0.0143 | **0.0107** | 20.7 % |
+| caso | aleatoria | pre. AE (vs aleatoria) | pre. RBM (vs aleatoria) |
+|---|---|---|---|
+| lowdim L=35 | 0.2610 | **0.1833** (+29.8 %, 4/4) | 0.1911 (+26.8 %, 4/4) |
+| lowdim L=70 | 0.1376 | **0.1140** (+17.2 %, 4/4) | 0.1146 (+16.8 %, 4/4) |
+| lowdim L=125 | 0.0854 | 0.0720 (+15.8 %, 4/4) | **0.0710** (+16.9 %, 4/4) |
+| lowdim L=250 | 0.0386 | 0.0394 (−2.0 %, 0/4) | **0.0369** (+4.4 %, 4/4) |
+| markov L=35 | 0.1979 | **0.1418** (+28.3 %, 4/4) | 0.1732 (+12.5 %, 4/4) |
+| markov L=70 | 0.1010 | **0.0838** (+17.1 %, 4/4) | 0.0891 (+11.8 %, 4/4) |
+| markov L=125 | 0.0464 | 0.0456 (+1.6 %, 3/4) | **0.0441** (+5.0 %, 4/4) |
+| markov L=250 | 0.0135 | 0.0143 (−5.8 %, 0/4) | **0.0107** (+20.8 %, 4/4) |
 
-Preentrenar gana en **16 de 16** celdas de `lowdim` y `markov`, 4/4 semillas. La
-predicción registrada antes de correrlo —que no ayudaría porque la optimización
-moderna ya resuelve lo que resolvía en 2006— fue **refutada**.
+*(Entre paréntesis: mejora frente a la inicialización aleatoria y semillas en
+que el preentrenado es mejor. Las ocho celdas se reprodujeron idénticas a 4
+decimales.)*
+
+El **preentrenamiento RBM gana a la inicialización aleatoria en las 8 celdas** de
+`lowdim` y `markov`, en todas las semillas; el preentrenamiento AE, en 5 de 8.
+La predicción registrada antes de correrlo —que no ayudaría porque la
+optimización moderna ya resuelve lo que resolvía en 2006— fue **refutada**.
+
+*Corrección (noviembre de 2026).* Esta página decía «preentrenar gana en 16 de
+16 celdas». Hay 8 celdas, no 16, y quedarse con el mejor de los dos objetivos en
+cada celda es elegir después de ver. Con el objetivo fijado de antemano, la
+afirmación correcta es la de arriba.
 
 - **RBM y AE no son equivalentes.** El AE gana a tasas bajas (`markov` L=35:
   0.1418 contra 0.1732); la RBM a tasas altas (`markov` L=250: 0.0107 contra
-  0.0143). El objetivo de la etapa importa, en dirección opuesta según la tasa.
-- **El ajuste fino daña la inicialización.** Los preentrenados alcanzan su mejor
-  checkpoint entre los pasos 750 y 6 000 de 30 000 y luego se degradan. Hinton
-  usaba tasas muy pequeñas para ajustar; con `lr = 1e-3` el ajuste destruye
-  parte de lo ganado. Sin selección de checkpoint habría parecido inútil.
-- **Sobre `code`, nada cambia.** Los tres brazos quedan al nivel de ruido. Ni
-  una RBM —generativa, binaria— ve la paridad de grado 3.
+  0.0143), y el AE pierde contra la inicialización aleatoria en L=250. El
+  objetivo de la etapa importa, en dirección opuesta según la tasa.
+- **A L=35 el ajuste fino daña la inicialización.** Ahí los dos preentrenados
+  alcanzan su mejor checkpoint entre los pasos 750 y 6 000 de 30 000 y luego se
+  degradan (hasta +0.025). Hinton usaba tasas muy pequeñas para ajustar; con
+  `lr = 1e-3` el ajuste destruye parte de lo ganado. A L=250 no ocurre: el mejor
+  checkpoint llega pasado el paso 24 000. Sin selección de checkpoint, a L=35
+  habría parecido inútil.
+- **Sobre `code`, ningún brazo se acerca a la vara.** El preentrenamiento AE
+  mejora a la inicialización aleatoria un 2–3 % en L=35 y L=70, y todos quedan
+  lejos del método clásico a todas las tasas. Ni una RBM —generativa, binaria— ve
+  la paridad de grado 3.
 
 **El dato que más importa:** `markov` L=250 con RBM da BER **0.0107**, a siete
 diezmilésimas del umbral corregible por FEC. Es el primer punto no trivial del
@@ -249,22 +294,29 @@ específica de tasas agresivas.
 
 ## La arquitectura debe coincidir con el tipo de estructura
 
-Un encoder convolucional 1D frente al MLP, con la localidad como variable:
+Un encoder convolucional 1D frente al MLP ancho, con la localidad como variable,
+mismo protocolo, dos escalones y 4 semillas:
 
-| fuente | localidad | efecto de la convolución |
-|---|---|---|
-| oversamp | sí (período 4) | **+10.3 %** |
-| markov | sí (correlación local) | +3.5 % |
-| code | no (P aleatoria) | +2.4 % |
-| lowdim | no (W aleatoria) | **−21.4 %** |
+| fuente | localidad | L=70 | L=125 | conv mejor que MLP |
+|---|---|---|---|---|
+| oversamp | sí (período 4) | −0.2 % | ambos ≈ 0 | 0/4 y 4/4 |
+| markov | sí (correlación local) | +0.5 % | **+7.3 %** | 3/4 y 4/4 |
+| lowdim | no (W aleatoria) | **−13.8 %** | **−26.4 %** | 0/4 y 0/4 |
+| code | no (P aleatoria) | −11.0 % | −4.7 % | 0/4 y 0/4 |
 
-La convolución ayuda donde hay estructura local y **estorba** donde la
-estructura es global: sin localidad que explotar, pierde la capacidad de mezcla
-global del MLP sin ganar nada a cambio. La confirmación en las dos direcciones
-es lo que hace sólido el resultado.
+La convolución **estorba** donde la estructura es global —en las dos fuentes sin
+localidad, `lowdim` y `code`—: no es un superconjunto del MLP sino una
+arquitectura restringida, y sin localidad que explotar pierde la mezcla global.
+Ayuda sobre estructura correlacional donde el MLP deja margen (`markov` L=125,
+que además gana a la vara en 4/4: 0.0465 contra 0.0490), y no cambia nada en
+`oversamp`, donde el MLP con el cuello validado ya llega al mismo punto.
 
-Aporta una **victoria adicional**: `oversamp` L=70 con convolución da 0.2271
-frente a una vara de 0.2330, un punto que el MLP perdía.
+*Cambió en la reproducción.* En septiembre, con una semilla y el MLP ancho de
+entonces, la tabla daba +10.3 % en `oversamp`, +3.5 % en `markov`, +2.4 % en
+`code` y −21.4 % en `lowdim`, y la convolución aportaba la única victoria en
+`oversamp` L=70 (0.2271). Con 4 semillas, la mejora en `oversamp` y en `code`
+desaparece, y `oversamp` L=70 lo gana ya el MLP (0.2198). La dirección que
+sobrevive es la negativa: sobre estructura global, la convolución pierde.
 
 ---
 
@@ -276,20 +328,25 @@ los cuatro escalones y en todas las semillas.
 | estrategia | BER a L=250 |
 |---|---|
 | copiar 250 bits, adivinar el resto | 0.2500 |
-| **autoencoder observado** | **0.1982** |
+| **autoencoder, MLP ancho `direct`** | **0.1938 ± 0.0068** |
+| autoencoder, cascada `stacked` | 0.1867 ± 0.0041 |
+| autoencoder, escalera (aleatoria / AE / RBM) | 0.2477 / 0.2499 / 0.2460 |
+| autoencoder, MLP ancho `nested` | 0.3065 ± 0.0008 (peor que la trivial) |
 | oráculo que conoce la matriz de paridad | 0.0000 |
 
-El autoencoder recorre solo el **21 %** del camino entre la estrategia trivial y
-el óptimo. Medido contra su propia cota queda **más lejos del óptimo en `code`
-(+0.198) que sobre ruido puro (+0.148)**.
+El mejor autoencoder recorre entre el **22 y el 25 %** del camino entre la
+estrategia trivial y el óptimo. Medido contra su propia cota queda **más lejos
+del óptimo en `code` (+0.194) que sobre ruido puro (+0.140)**. *(Septiembre:
+0.1982 y 21 %.)*
 
 Tres evidencias convergentes:
 
 1. **PCA es igualmente ciego.** Sobre 10 semillas, su BER en `code` y en
    `random` son indistinguibles dentro de 1σ en los cuatro escalones.
 2. **Un FEC de decisión blanda no ayudaría.** El cociente BER/BER-top90 es
-   1.0–1.2× sobre `code`, frente a 3.9× sobre `markov`: los errores están
-   repartidos uniformemente, no concentrados en bits de baja confianza.
+   1.02–1.21× sobre `code`, frente a 1.27–4.77× sobre `markov` (4.77× en L=250):
+   los errores están repartidos uniformemente, no concentrados en bits de baja
+   confianza.
 3. **La redundancia es explotable.** El oráculo alcanza BER exactamente 0 con la
    mitad de los bits.
 
@@ -429,13 +486,13 @@ fracción es 4.8 %.
 ### Limitación: sobre `code` el arnés rinde por debajo del mejor conocido
 
 El factorial usa la **escalera estrecha**, y sobre `code` rinde peor que el MLP
-ancho del barrido v4:
+ancho del barrido principal:
 
 | | `code` L=250 |
 |---|---|
 | copiar 250 bits y adivinar el resto | 0.2500 |
 | **factorial, escalera estrecha, *p*=0** | **0.2477** |
-| barrido v4, MLP ancho | 0.1982 |
+| barrido principal, MLP ancho `direct` | 0.1938 |
 
 El valor del factorial está prácticamente en la solución trivial. Y en el brazo
 de inicialización aleatoria el mejor checkpoint llega en el paso **1 500 de
@@ -548,66 +605,98 @@ salida: **la pérdida es ciega a la escala**. Pero el paso hacia atrás no lo es
 Existe una dirección degenerada por la que los pesos crecen sin penalización
 mientras van anulando su propio gradiente.
 
-Observado: el modelo alcanza BER 0.0003 y noventa épocas después está en 0.4725
-con el 47 % de los bits muertos. Confirmado por medición — `pre_max` final
-correlaciona monótonamente con el BER final:
+Observado en la calibración de agosto: el modelo alcanza BER 0.0003 y noventa
+épocas después está en 0.4725 con el 47 % de los bits muertos. En la
+reproducción (`gate_test3.py`, `oversamp` L=250, 600 épocas), el cuello con
+`tanh` llega a 0.0001 en la época 90 y termina en 0.1706:
 
-| normalización | pre_max | BER final |
-|---|---|---|
-| BatchNorm sin afín | **3.8** | **0.0000** |
-| LayerNorm sin afín | 13.3 | 0.0640 |
-| tanh | 16.9 | 0.1706 |
-| LayerNorm con afín | 28.6 | 0.1167 |
+| normalización | pre_max final | BER final | mejor BER |
+|---|---|---|---|
+| BatchNorm sin afín | **3.8** | **0.0000** | 0.0000 (época 450) |
+| LayerNorm sin afín | 13.6 | 0.0640 | 0.0278 (época 30) |
+| tanh | 17.3 | 0.1706 | 0.0001 (época 90) |
+| LayerNorm con afín | 29.0 | 0.1167 | 0.0289 (época 30) |
 
-`BatchNorm1d(affine=False)` lo controla porque normaliza **por dimensión sobre
-el batch**, aplicando realimentación negativa a cada bit por separado. LayerNorm
-normaliza cada muestra contra sus propias dimensiones y no controla ninguna en
-particular. Aun así, **1 de 4 semillas divergió**: la selección de checkpoint
-por validación es necesaria, no opcional.
+Solo `BatchNorm1d(affine=False)` mantiene la escala acotada y el BER en 0, porque
+normaliza **por dimensión sobre el batch**, aplicando realimentación negativa a
+cada bit por separado. LayerNorm normaliza cada muestra contra sus propias
+dimensiones y no controla ninguna en particular. Los BER se reprodujeron
+idénticos; los `pre_max` difieren en décimas (13.3, 16.9 y 28.6 en septiembre).
+
+*Corrección (noviembre de 2026).* Esta sección decía que «`pre_max` final
+correlaciona monótonamente con el BER final». La tabla misma lo contradecía: con
+17.3 el BER es 0.1706 y con 29.0 es 0.1167. Lo que la medición sostiene es la
+separación entre el caso acotado (3.8, BER 0) y los tres que crecen (13.6–29.0,
+BER 0.06–0.17), no un orden entre estos.
+
+Aun con BatchNorm, la selección de checkpoint por validación es necesaria: en el
+barrido, los modelos extremo a extremo sobre `oversamp` pierden hasta 0.096 de
+BER entre su mejor checkpoint y el final.
 
 ### La redundancia del latente es capacidad excedente
 
 Medida con un modelo autoregresivo (entropía cruzada de test como cota superior,
 verificada contra la cota de Fano):
 
-| fuente | L | L / H_fuente | redundancia |
-|---|---|---|---|
-| oversamp | 250 | 2.00 | 36.1 % |
-| markov | 250 | 1.74 | 33.8 % |
-| markov | 70 | 0.49 | 16.3 % |
-| lowdim | 70 | 0.42 | 3.6 % |
-| lowdim | 35 | 0.21 | **1.0 %** |
+| fuente | L | L / H_fuente | cota superior de H(z) | cota de Fano | redundancia |
+|---|---|---|---|---|---|
+| oversamp | 250 | 2.00 | 158.6 bits | 125.0 bits | 36.6 % |
+| markov | 250 | 1.74 | 164.2 bits | 31.6 bits | 34.3 % |
+| markov | 70 | 0.49 | 59.5 bits | 0.0 bits | 15.1 % |
+| lowdim | 70 | 0.42 | 66.3 bits | 0.0 bits | 5.3 % |
+| lowdim | 35 | 0.21 | 34.5 bits | 0.0 bits | **1.3 %** |
 
-Relación monótona: cuando sobran bits, el autoencoder los desperdicia; cuando
-faltan, el latente sale casi incompresible. **A tasas bajas —donde el
-autoencoder gana— no hay nada que ganar por codificación entrópica.**
+*(Reproducción, una semilla por punto. Septiembre: 36.1, 33.8, 16.3, 3.6 y
+1.0 %.)* Ninguna estimación viola la cota de Fano.
 
-Excepción informativa: `markov` L=70 tiene 16.3 % frente al 3.6 % de `lowdim`
-L=70, con menos capacidad relativa. El autoencoder codifica estructura
+Cuando sobran bits, el autoencoder los desperdicia; cuando faltan, el latente
+sale casi incompresible. **A tasas bajas —donde el autoencoder gana— no hay nada
+que ganar por codificación entrópica.**
+
+Excepción informativa: `markov` L=70 tiene 15.1 % frente al 5.3 % de `lowdim`
+L=70, con una capacidad relativa parecida. El autoencoder codifica estructura
 geométrica más eficientemente que correlacional.
 
 ### Modos de entrenamiento
 
-Anidar sale **esencialmente gratis** (costo mediano +0.0011 BER) y produce un
-códec compatible en tasa: un modelo con cuatro puntos de operación. El
-modo `stacked` de v4 —una cascada de compresores binarios profundos— es
-**consistentemente el peor y el menos reproducible** (|Δ| máxima entre semillas
-de 0.079). Ese modo **no era** la receta de Hinton y Salakhutdinov; la
-reproducción fiel sí ayuda (ver «El preentrenamiento por capas sí ayuda»).
+Anidar produce un códec compatible en tasa —un modelo con cuatro puntos de
+operación— con un costo mediano de **+0.0012 BER** sobre cuatro modelos
+dedicados. Pero la mediana esconde dónde cuesta:
+
+| fuente | L=35 | L=70 | L=125 | L=250 |
+|---|---|---|---|---|
+| `markov` | +0.0004 | +0.0071 | +0.0175 | +0.0168 |
+| `lowdim` | +0.0091 | +0.0178 | +0.0294 | −0.0017 |
+| `oversamp` | +0.0143 | +0.0003 | +0.0006 | +0.0006 |
+| `code` | +0.0001 | +0.0006 | +0.0013 | +0.1141 |
+| `random` | +0.0002 | +0.0006 | +0.0006 | +0.0562 |
+
+Es casi gratis a la tasa más baja y en `oversamp`, cuesta 0.02–0.03 en la zona
+media de `markov` y `lowdim`, y a 250 bits falla en `code` y `random`.
+*Corrección (noviembre de 2026):* esta página decía «esencialmente gratis»
+apoyándose solo en la mediana (+0.0011 en septiembre); el percentil 90 es +0.033.
+`nested` es además el modo más reproducible (sd máxima entre semillas 0.0013).
+
+El modo `stacked` —una cascada de compresores binarios profundos— es
+**consistentemente el peor y el menos reproducible**: no gana en ningún punto y
+su sd máxima entre semillas es 0.0214, frente a 0.0068 de `direct`. Ese modo **no
+era** la receta de Hinton y Salakhutdinov; la reproducción fiel sí ayuda (ver «El
+preentrenamiento por capas sí ayuda»).
 
 ### Los datos están saturados
 
 Con **pasos fijos** (30 000 en todas las corridas, para no confundir el efecto
 de los datos con el de la optimización):
 
-| n_train | BER |
+| n_train | BER (4 semillas) |
 |---|---|
-| 200k | 0.1106 |
-| 400k | 0.1053 |
-| 800k | 0.1056 |
-| 1.6M | 0.1040 |
+| 200k | 0.1082 ± 0.0011 |
+| 400k | 0.1049 ± 0.0011 |
+| 800k | 0.1047 ± 0.0002 |
+| 1.6M | 0.1049 ± 0.0007 |
 
-Plano desde 400k. Un análisis previo con épocas fijas sugería una mejora del
+Plano desde 400k, ahora con barras de error. *(Septiembre, una semilla: 0.1106,
+0.1053, 0.1056, 0.1040.)* Un análisis previo con épocas fijas sugería una mejora del
 14.5 % al duplicar los datos; con pasos fijos se ve que venía de **más
 actualizaciones**, no de más diversidad.
 

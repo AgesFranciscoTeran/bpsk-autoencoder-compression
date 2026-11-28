@@ -20,9 +20,12 @@ hecho.
 | Una sola semilla | **cerrada** | 4 semillas completas |
 | Vara de PCA débil | **cerrada** | el cuantizador min/max dependía del tamaño de muestra; recalculada con Lloyd-Max. Dos victorias cayeron |
 | Denoising como objetivo auxiliar | **parcial** | probado en factorial 2×3 con 312 celdas y normalizado contra la vara de `ber_tapados`: a L=250 el modelo recupera el 4.8 % de la inferencia disponible sobre `code`, frente al 87 % en `lowdim` y el 97 % en `markov`. Falta `flip`, ver extensión 12 |
-| Solo encoders MLP | **cerrada** | convolución 1D probada, con la localidad como variable y control en las dos direcciones |
+| Solo encoders MLP | **cerrada** | convolución 1D probada con la localidad como variable, 4 semillas: ayuda en `markov`, estorba en las dos fuentes sin localidad |
 | `lowdim L=70` sin saturar en datos | **cerrada** | con pasos fijos, saturado desde 400k |
 | La vara vigente no se podía regenerar | **cerrada** | `vara_definitiva.py` calcula y `consolidar_varas.py` formatea; `generar_tablas.py` ya no pisa el archivo |
+| El barrido salía de un script fuera del repositorio y sin datos crudos | **cerrada** | reproducción completa en noviembre de 2026 con el arnés publicado; datos por semilla en `data/` y tablas impresas por `tablas_resultados.py` |
+| Selección de checkpoint solo en parte de los experimentos (antes extensión 4) | **cerrada** | un único bucle de entrenamiento, con validación separada y mejor checkpoint, para todos |
+| Vara retractada en `denoising_resumen.csv` y en `rbm_stack.py` (antes extensión 14) | **cerrada** | ambos leen la vara vigente; `denoising.py --solo-resumen` re-estampa sin re-entrenar |
 
 El diagnóstico de paridad merece una nota. Se construyó para **demostrar** que el
 descenso de gradiente no aprende XOR de grado alto, y demostró lo contrario:
@@ -51,7 +54,7 @@ cuantizador óptimo lo supera.
 
 ### 2. Resultado negativo sobre redundancia algebraica
 
-El autoencoder recorre el 21 % del camino entre la estrategia trivial y el
+El autoencoder recorre el 22–25 % del camino entre la estrategia trivial y el
 óptimo sobre un código de bloque, pese a que el oráculo demuestra compresión sin
 pérdida al 50 % de la tasa. Con tres evidencias convergentes: PCA es igualmente
 ciego, un FEC de decisión blanda no ayudaría, y la estructura **sí** es
@@ -78,7 +81,7 @@ gradiente, pero no hacia estructura algebraica.
 *Sustento:* 312 celdas, 4 semillas, con hipótesis primaria registrada, y la vara
 calculada aparte con tres pisos exactos y uno alcanzable. Con dos reservas
 declaradas en [Resultados](03-resultados.md): sobre `code` la escalera estrecha
-se queda en 0.2477, por debajo del 0.1982 del barrido v4, y solo se ejecutó el
+se queda en 0.2477, por debajo del 0.1938 del barrido principal, y solo se ejecutó el
 modo `mask`. La objeción del checkpoint queda respondida dentro del propio
 factorial: el brazo con preentrenamiento RBM no colapsa en esa celda —mejor
 checkpoint en el paso 28 875 de 30 000, sin degradación posterior— y da el mismo
@@ -86,18 +89,21 @@ veredicto.
 
 ### 3. Correspondencia arquitectura–estructura
 
-La convolución ayuda con estructura local (+10.3 % en `oversamp`) y **estorba**
-con estructura global (−21.4 % en `lowdim`). Confirmación en las dos
-direcciones, que es lo que la hace sólida.
+La convolución **estorba** con estructura global (−14 % y −26 % en `lowdim`,
+−11 % y −5 % en `code`) y ayuda solo donde hay estructura local y el MLP deja
+margen (+7.3 % en `markov` L=125). En `oversamp` no cambia nada: el MLP con el
+cuello validado ya llega al mismo punto. *(Septiembre, una semilla: +10.3 % en
+`oversamp`; no sobrevive a cuatro.)*
 
-*Sustento:* completo, aunque con dos escalones (L=70 y L=125) y una sola semilla
+*Sustento:* 4 semillas, aunque con dos escalones (L=70 y L=125)
 por configuración.
 
 ### 3b. Interacción arquitectura–tasa y preentrenamiento
 
 La escalera estrecha supera al MLP ancho a tasas holgadas (L ≥ 125) y pierde a
 tasas agresivas (L=35), con protocolo idéntico y 4 semillas. Y el
-preentrenamiento fiel a Hinton gana en 16/16 celdas, refutando la predicción
+preentrenamiento RBM fiel a Hinton gana a la inicialización aleatoria en las 8
+celdas de `markov` y `lowdim` (el AE por capa, en 5 de 8), refutando la predicción
 registrada.
 
 *Sustento:* completo, 4 semillas. Falta el control de cómputo igualado para el
@@ -113,9 +119,10 @@ latente binario y straight-through, no solo a este proyecto.
 
 ### 5. Códec escalable anidado
 
-Anidar cuesta +0.0011 BER de mediana y produce cuatro puntos de operación con un
+Anidar cuesta +0.0012 BER de mediana y produce cuatro puntos de operación con un
 solo modelo. La teoría de refinamiento sucesivo advertía de una brecha; la
-medición dice que es despreciable.
+medición dice que es despreciable a tasas bajas y en la mediana, pero no a 250
+bits (+0.017 en `markov`, +0.11 en `code`; percentil 90 +0.033).
 
 *Sustento:* completo.
 
@@ -138,16 +145,14 @@ Ninguno de estos invalida lo hecho. Son extensiones.
 |---|---|---|
 | 1 | Un objetivo auxiliar que supervise la estructura algebraica | Es la vía directa que abre el resultado del diagnóstico de paridad: si el obstáculo es el objetivo, cámbiese el objetivo |
 | 2 | Señales reales (LDPC estándar, conjuntos públicos de RF) | Todas las fuentes son sintéticas. Es fortaleza metodológica —permite cotas exactas— pero un paper aplicado necesita un caso real |
-| 3 | Convolución en los cuatro escalones y con varias semillas | Probada en dos escalones con una semilla |
-| 4 | Selección de checkpoint por validación en todo el barrido | 1 de 4 semillas divergió; `gate_test3.py` ya lo implementa |
+| 3 | Convolución en los cuatro escalones | Probada en dos escalones (4 semillas desde noviembre de 2026) |
 | 5 | Mejor modelo de entropía del latente (MADE, transformer) | El modelo autoregresivo lineal da una cota probablemente floja; el GRU falló porque el latente no tiene orden natural |
 | 7 | Barrer el grado del check: correr el arnés sobre una fuente `code` de grado 2 | El diagnóstico barrió grados 1–4, pero el autoencoder solo corrió sobre grado 3. Si también fracasa en grado 2 —resoluble por un mapa cuadrático— el resultado negativo se fortalece; si lo explota, queda localizada la frontera exacta del objetivo de reconstrucción |
 | 8 | ~~Ajuste fino con tasa pequeña para preentrenados~~ | Probado: en L=250 empeora un 74 %. Solo aplicaría a L=35 |
 | 9 | Búsqueda de arquitectura por tasa | Ancho a tasas agresivas, escalera a holgadas: falta barrer anchos intermedios |
 | 10 | Simulación post-FEC con LDPC real | Convierte la estructura de confianza favorable en una cifra de BER operativo |
 | 12 | Correr `flip` sobre `code`, y añadir `oversamp` a la rejilla medida | `flip` es la corrupción adecuada para un código de bloque; la vara de `oversamp` ya está calculada (0.0006 a *p*=0.10) y falta la medición, que dejaría la tabla de `ber_tapados` como una escalera de cinco puntos ordenada por entropía |
-| 13 | Repetir el factorial sobre `code` con el MLP ancho | La escalera estrecha rinde 0.2477 ahí, por debajo del 0.1982 del barrido v4 |
-| 14 | Regenerar la columna `vara` de `data/denoising/denoising_resumen.csv` y el diccionario `VARAS` de `rbm_stack.py` | Ambos conservan los valores previos al recálculo: contra ellos `lowdim` L=70 parece victoria y es derrota |
+| 13 | Repetir el factorial sobre `code` con el MLP ancho | La escalera estrecha rinde 0.2477 ahí, por debajo del 0.1938 del barrido principal |
 | 15 | Piso de Bayes para `ber_tapados` en `lowdim` | El techo actual es el estimador de margen máximo, una vara alcanzable. El óptimo exigiría integrar la gaussiana sobre el cono de signos observados (hit-and-run), y solo entonces el 87 % sería fracción de un óptimo y no de un método |
 | 16 | Registrar `pre_max` por *p* sobre `code` | La mejora monótona con el ruido en L=125 admite dos explicaciones: regularización, o que tapar reduce la norma de entrada y retrasa el colapso de escala. El mejor checkpoint pasa de 1 500 a 2 250 con toda *p* > 0, compatible con la segunda |
 | 11 | Cuantizador que minimice BER en vez de MSE | Lloyd-Max es óptimo en MSE de la proyección, no en la métrica del proyecto. Podría fortalecer la vara aún más, aunque la evidencia sugiere retornos decrecientes |
@@ -219,7 +224,7 @@ versiones y hash de cada script.
    umbral de 10⁻² sobre una fuente no trivial?
 5. ~~¿Por qué el preentrenamiento voraz por capas perjudica en este problema?~~
    **Cerrada, con respuesta contraria a la esperada.** No perjudica: el `stacked`
-   de v4 no era la receta de Hinton. La reproducción fiel gana en 16/16 celdas.
+   de v4 no era la receta de Hinton. La reproducción fiel con RBM gana en 8/8 celdas.
 6. ¿El fracaso sobre `code` depende del grado del check, o el objetivo de
    reconstrucción no alcanza la estructura algebraica a ningún grado?
 7. ¿Por qué la escalera estrecha supera al MLP ancho a tasas holgadas y pierde a

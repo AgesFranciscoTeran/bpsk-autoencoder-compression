@@ -9,6 +9,9 @@ Bitácora personal de trabajo. Registro de experimentos, decisiones, errores
 encontrados y correcciones aplicadas, para poder retomar el hilo sin releer
 todo desde cero.
 
+*English:* a summary of the project is in the [README](README.md) and the full
+[technical report](docs/technical-report.md).
+
 **Pregunta.** ¿Puede un autoencoder comprimir un vector de 500 símbolos BPSK
 (±1) y reconstruirlo con fidelidad suficiente para ser útil en un enlace real?
 
@@ -26,6 +29,8 @@ Si vengo a retomar esto después de un tiempo:
 2. **[Glosario](docs/06-glosario.md)** — cada término, con la definición que se
    usa aquí. Incluye la mecánica de ejecución (shards, gate test, JSONL).
 3. **[Resultados](docs/03-resultados.md)** — qué está firme y qué no.
+4. **[Informe técnico](docs/technical-report.md)** — todo el proyecto en una
+   página, en inglés.
 
 Referencia: [Teoría](docs/01-teoria.md) ·
 [Metodología](docs/02-metodologia.md) ·
@@ -42,23 +47,25 @@ Referencia: [Teoría](docs/01-teoria.md) ·
 | Cotas teóricas (Shannon) | Firme |
 | Baselines clásicos | Firme |
 | PCA es ciego a la redundancia algebraica | Firme |
-| Barrido de autoencoders | **Firme** (4 semillas, calibración aprobada) |
-| Escalera anidada | Firme (costo mediano +0.0011 BER) |
-| Encoder convolucional | Firme (2 escalones, 1 semilla) |
+| Barrido de autoencoders | **Firme** (4 semillas, calibración aprobada, reproducido en noviembre de 2026) |
+| Escalera anidada | Firme (costo mediano +0.0012 BER; no es gratis a 250 bits) |
+| Encoder convolucional | Firme (2 escalones, 4 semillas): ayuda en `markov`, estorba en `lowdim` y `code` |
 | Diagnóstico de paridad | Ejecutado — **refutó** la hipótesis inicial |
-| Preentrenamiento por capas (fiel) | Firme — **ayuda**, contra la predicción |
+| Preentrenamiento por capas (fiel) | Firme — **ayuda**, contra la predicción (RBM: 8/8 celdas) |
 | Interacción arquitectura–tasa | Firme (4 semillas, protocolo idéntico) |
 | Vara clásica (Lloyd-Max) | Firme — reforzada en dos rondas |
 | Denoising sobre `code` | Firme — **no** abre el camino de gradiente |
 | Denoising como objetivo auxiliar | Firme para enmascarado; `flip` sin probar |
+| Reproducción desde el repositorio | **Hecha** (noviembre de 2026): datos crudos por semilla en `data/` |
 
 **Proyecto cerrado.** La respuesta corta: los autoencoders **no** alcanzan
 calidad de enlace con BER total — 18 de 20 puntos del barrido principal quedan
 por encima del umbral corregible por FEC — pero **sí son viables en una franja
 estrecha con decisión blanda**: `markov` L=250 con escalera y RBM llega a BER
 0.0107, con el 90 % de los bits en 0.0011. Y **sí** superan a los métodos
-clásicos en seis de ocho puntos con la vara recalculada: a las cuatro tasas
-sobre estructura correlacional, y solo en los extremos sobre la geométrica.
+clásicos con la vara recalculada a las cuatro tasas sobre estructura
+correlacional, y solo en los extremos sobre la geométrica (más `oversamp` a 70
+bits).
 Sobre redundancia algebraica fracasan, y el diagnóstico mostró que el obstáculo
 no es la capacidad del modelo sino el objetivo de reconstrucción.
 

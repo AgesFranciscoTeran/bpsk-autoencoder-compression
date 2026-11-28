@@ -259,6 +259,9 @@ Si hubiera que resumir el proyecto en una frase por etapa:
 23. Una retractación no termina en la prosa. Termina cuando el valor viejo ya no
     puede volver: ni desde el script que lo regenera, ni desde la constante que
     lo codifica, ni desde la columna que lo guarda.
+24. Reproducible es que otra persona pueda recalcularlo desde lo publicado, no
+    que uno pueda recalcularlo desde su servidor. Se comprueba clonando y
+    ejecutando, no releyendo.
 
 ---
 
@@ -767,5 +770,70 @@ camino. Las métricas nuevas nacen sin baseline: es en ese momento cuando hay qu
 dárselo, no después de citarlas en tres páginas.
 
 Ver [Hacia un paper](07-hacia-paper.md) para lo que queda abierto.
+
+### 2026-11-28 · Reproducción completa desde el repositorio
+
+**Qué la motivó.** Al preparar el repositorio para mostrarlo apareció un hueco que
+el texto no declaraba: el barrido de cuatro semillas lo había producido `ae2.py`,
+una variante del arnés que vivía solo en el servidor y nunca se commiteó.
+`cierre.py`, `gate_test*.py` y `entropia_latente2.py` la importaban, así que no
+corrían desde un clon limpio. Tampoco estaban en ningún sitio los datos crudos
+del barrido, de `rbm_stack`, `confundido`, `umbral` ni `cierre`: las cifras
+centrales del proyecto existían solo en la prosa.
+
+**Qué se hizo.** `ae_telecom_v4.py` pasa a ser el arnés validado (BatchNorm sin
+afín antes del binarizador, `lr = 1e-3`, 30 000 pasos fijos, validación separada
+y mejor checkpoint, cuatro semillas, `fsync` tras cada trabajo) y todos los
+scripts lo importan. Ninguno calcula ni lleva escrita la vara: la leen de
+`data/baselines_clasicos.csv`. `reproducir_gpu.sh` corre todo en tres colas; tomó
+unas 7 horas en tres H200. Los datos crudos por semilla y los logs quedan en
+`data/`, y `tablas_resultados.py` imprime cada tabla de la documentación a partir
+de ellos.
+
+**Se reprodujo idéntico**, a 4 decimales: el preentrenamiento (las 8 celdas), el
+umbral (0.0107 y top90 0.0011), el diagnóstico de paridad y el BER de las cuatro
+variantes de `gate_test3`. **Se reprodujo en sustancia:** los conteos de
+viabilidad (2, 2, 7 y 13 de 20), el patrón de victorias en `markov` y `lowdim`,
+el costo mediano de anidar (+0.0012), la redundancia del latente y la saturación
+de datos, ahora con cuatro semillas. La calibración pasa: `oversamp` L ≥ 125 da
+como máximo 3.8 × 10⁻⁴.
+
+**Cambió:**
+
+- **El MLP ancho mejora** con el cuello validado: `markov` L=250 pasa de 0.0344 a
+  0.0304. La victoria en `markov` L=35 que se había rebajado («sensible al
+  protocolo», 0.1564) vuelve con 4/4 semillas (0.1474), y `oversamp` L=70 lo gana
+  el MLP, cosa que antes solo hacía la convolución.
+- **No se puede saber con qué cuello corrió el barrido de septiembre.** El único
+  parche que hay, `aplicar_fixes.py`, cambia `ae2.py` a **LayerNorm**, no a la
+  BatchNorm que validó la calibración. Es la explicación más probable de los
+  cambios del MLP ancho, y queda como eso, no como un hecho.
+- **Anidar no es gratis en todo el mapa.** La mediana se mantiene, pero en L=250
+  cuesta +0.017 en `markov` y +0.11 en `code`.
+- **La convolución** deja de ayudar en `oversamp` y en `code` (sección de
+  resultados).
+
+**Dos afirmaciones eran más fuertes que sus datos**, y las dos se habrían caído
+con tres líneas de pandas:
+
+- «El preentrenamiento gana en 16 de 16 celdas.» Hay 8 celdas, y quedarse en cada
+  una con el mejor de los dos objetivos es elegir después de ver. Con el objetivo
+  fijo: la RBM gana en 8/8 y el AE en 5/8.
+- «`pre_max` final correlaciona monótonamente con el BER final.» La tabla publicada
+  ya lo contradecía (16.9 → 0.1706, 28.6 → 0.1167). Lo que se sostiene es la
+  separación entre el caso acotado y los tres que crecen.
+
+Además: `check_v4.py` aplicaba la calibración también a la cascada `stacked`, que
+pierde información por diseño (0.0168 en `oversamp` L=125); la prueba documentada
+es la de un autoencoder extremo a extremo, y así quedó. `rbm_stack.py` tenía un
+fallo con generadores CUDA en torch 2.6. Y el humo en CPU usaba los 224 núcleos
+del servidor compartido; ahora usa 8.
+
+**La lección.** Un resultado reproducible no es uno que se puede volver a
+calcular, sino uno que **otra persona** puede volver a calcular desde lo
+publicado. Durante dos meses el proyecto cumplía lo primero y no lo segundo, y
+nada en el texto lo delataba: hizo falta clonarlo y ejecutarlo. Y al rehacerlo
+desde cero aparecieron dos afirmaciones que nunca se habían confrontado con su
+propia tabla.
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-MML-AM_CHTML" async></script>

@@ -49,8 +49,9 @@ decoder `Wᵀ`, ajuste fino posterior).
 **Corrección de una etiqueta anterior.** El modo `stacked` de v4 se documentó
 como «la receta de Hinton». No lo era: era una cascada de autoencoders profundos
 comprimiendo códigos binarios, y su fracaso no decía nada sobre el paper. La
-reproducción fiel **sí ayuda**, en 16 de 16 celdas, contra la predicción de que
-la optimización moderna la había vuelto innecesaria.
+reproducción fiel **sí ayuda**: con RBM gana a la inicialización aleatoria en las
+8 celdas de `markov` y `lowdim`, contra la predicción de que la optimización
+moderna la había vuelto innecesaria.
 
 **Vincent, P., Larochelle, H., Bengio, Y., & Manzagol, P.-A. (2008).**
 *Extracting and composing robust features with denoising autoencoders.*

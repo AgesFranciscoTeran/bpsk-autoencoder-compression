@@ -9,6 +9,10 @@ El proyecto se reproduce en **tres niveles independientes**. El nivel 1 no
 necesita GPU ni PyTorch y valida la parte teórica y los baselines clásicos; el
 nivel 2 necesita GPU y reproduce el barrido principal de autoencoders; el nivel
 3 son los experimentos posteriores al barrido, cada uno con su propio script.
+Los niveles 2 y 3 se lanzan juntos con un solo comando.
+
+Todo esto se ejecutó desde un clon limpio en noviembre de 2026: los datos de
+`data/` salen de esa corrida (ver la [bitácora](00-bitacora.md)).
 
 ---
 
@@ -124,93 +128,78 @@ costó una corrección.
 
 ---
 
-## Nivel 2 — barrido de autoencoders (necesita GPU)
+## Nivel 2 y 3 — experimentos con GPU
 
 ```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu121
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+bash code/reproducir_gpu.sh            # GPUs 0,1,2;  GPUS=1,2,3 para otras
 ```
 
-### Test de calibración primero
+Un solo comando corre **todos** los experimentos con GPU, en tres colas
+paralelas, y deja los datos crudos en `data/`. Referencia: unas 6–7 horas de
+reloj en tres H200 (~17 h-GPU). Todo es reanudable: si algo se cae, se relanza
+el mismo comando y cada script salta lo que ya está en disco. Antes de tocar la
+GPU corre un humo del arnés en CPU.
 
-**No lances el barrido completo sin pasar este test.** Entrena la fuente
-`oversamp` con un latente de 250 bits para 125 bits de entropía: al autoencoder
-le sobra el doble de capacidad, así que la respuesta correcta es BER ≈ 0. Si
-falla, cualquier resultado posterior mide bugs y no autoencoders.
+Todos los experimentos usan **la misma configuración validada**, implementada
+una sola vez en `ae_telecom_v4.py` (`entrena`) y reutilizada por los demás:
+`BatchNorm1d(affine=False)` antes del binarizador, AdamW + OneCycle con
+`lr = 1e-3`, 30 000 pasos fijos, validación separada de test y mejor checkpoint
+por validación. Cada semilla fija a la vez la instancia de la fuente y la
+inicialización. La vara se lee de `data/baselines_clasicos.csv`; ningún script
+la calcula ni la lleva escrita a mano.
+
+| script | qué responde | escribe |
+|---|---|---|
+| `ae_telecom_v4.py` | barrido principal: 5 fuentes × 3 modos × 4 escalones × 4 semillas | `data/barrido/` |
+| `check_v4.py` | controles del barrido: Shannon, calibración, monotonía, modo fijo | `data/barrido/v4_revision.csv` |
+| `gate_test3.py` | inestabilidad de escala: cuatro cuellos sobre `oversamp` L=250 | `data/calibracion/` |
+| `rbm_stack.py` | preentrenamiento fiel a Hinton frente a escalera aleatoria | `data/rbm_stack/` |
+| `confundido.py` | MLP ancho frente a escalera con protocolo idéntico | `data/confundido/` |
+| `umbral.py` | si `markov` L=250 cruza 10⁻² con salida blanda | `data/umbral/` |
+| `cierre.py` | paridad, convolución (4 semillas) y saturación de datos | `data/cierre/` |
+| `entropia_latente2.py` | redundancia del latente (modelo autoregresivo, cota de Fano) | `data/entropia_latente/` |
+| `denoising.py` | si el enmascarado abre el camino de gradiente | `data/denoising/` |
+| `combinado.py` | factorial inicialización × ruido | `data/combinado/` |
+
+`denoising.py` y `combinado.py` no están en el lanzador: sus datos crudos por
+semilla ya están en el repositorio y su protocolo es el mismo. Para
+re-ejecutarlos:
 
 ```bash
-python3 code/gate_test.py --device cuda
+python3 code/denoising.py                  # rejilla completa, ~4 h
+python3 code/denoising.py --solo-resumen   # sin GPU: rehace el resumen desde los JSON
+python3 code/combinado.py                  # factorial completo, ~5 h
+python3 code/analizar_combinado.py         # rehace la estadística, segundos
 ```
 
-El test reporta además dos diagnósticos de colapso: porcentaje de
-preactivaciones saturadas y porcentaje de bits latentes que efectivamente
-varían.
+### Calibración primero
 
-### Barrido completo
+El barrido incluye su propia prueba de calibración, y `check_v4.py` falla si no
+la pasa: `oversamp` con 125 y 250 bits de latente para 125 bits de entropía. Al
+autoencoder le sobra capacidad, así que la respuesta correcta es BER ≈ 0. Si no
+la alcanza, cualquier otro número mide defectos del arnés y no autoencoders.
+Para correrla sola, en ~8 minutos:
 
 ```bash
-bash code/run_h200.sh ./res 0,1     # dos GPUs, shards independientes
-python3 code/check_v4.py ./res      # verificación y tabla final
+python3 code/ae_telecom_v4.py --mode full --regimes oversamp --trainers direct --seeds 0
 ```
 
-Argumentos de `run_h200.sh`: el primero es el directorio de salida, el segundo
-es la lista de GPUs lógicas separadas por comas. El script hace un smoke test en
-CPU antes de tocar la GPU, lanza un shard por GPU y consolida al terminar.
-
-El barrido es **reanudable**: los resultados se acumulan en JSONL con una clave
-por configuración, de modo que si un shard falla puedes relanzar y solo se
-ejecuta lo que falta.
-
-### Modos disponibles
+### Modos del arnés
 
 ```bash
-python3 code/ae_telecom_v4.py --mode smoke   # minutos, CPU, valida que corre
-python3 code/ae_telecom_v4.py --mode quick   # ~1 h en una GPU
-python3 code/ae_telecom_v4.py --mode full    # barrido completo
+python3 code/ae_telecom_v4.py --mode smoke --device cpu   # segundos, valida que corre
+python3 code/ae_telecom_v4.py --mode quick                # ~minutos en una GPU
+python3 code/ae_telecom_v4.py --mode full                 # el barrido del proyecto
+python3 code/ae_telecom_v4.py --report                    # tabla y resumen
+python3 code/check_v4.py data/barrido                     # controles
 ```
 
----
-
-## Nivel 3 — experimentos posteriores al barrido
-
-Cada uno es autocontenido, se lanza desde la raíz del repositorio y necesita
-GPU. Todos escriben procedencia con fecha, semillas, versiones y hash de git.
-
-| script | qué responde | escribe | coste |
-|---|---|---|---|
-| `cierre.py --stage all` | paridad, convolución y saturación de datos | `./cierre/*.json` | horas |
-| `confundido.py` | separa «mejor checkpoint» de «arquitectura» | `./confundido/confundido.json` | ~1 h |
-| `rbm_stack.py` | preentrenamiento fiel a Hinton frente a escalera aleatoria | `./rbm_stack/rbm_stack.csv` | horas |
-| `umbral.py` | si `markov` L=250 cruza 10⁻² | `./umbral/umbral.json` | ~1 h |
-| `denoising.py` | si el enmascarado abre el camino de gradiente | `data/denoising/` | ~4 h |
-| `combinado.py` | factorial inicialización × ruido | `data/combinado/` | ~5 h |
-| `analizar_combinado.py` | rehace la estadística del factorial sin volver a entrenar | stdout | segundos |
-
-```bash
-python3 code/denoising.py --quick          # humo: 1 semilla, pasos cortos
-python3 code/denoising.py                  # rejilla completa, 4 semillas
-python3 code/combinado.py --solo-primaria  # solo markov L=250, ~15 min
-python3 code/combinado.py                  # factorial completo
-python3 code/combinado.py --quick          # humo, escribe en data/combinado_smoke/
-python3 code/analizar_combinado.py --parcial
-```
-
-`denoising.py` y `combinado.py` son **reanudables**: acumulan una línea por
-celda en un JSONL y al relanzar solo ejecutan lo que falta. El modo `--quick`
-escribe en un directorio aparte por construcción, para que una prueba de humo no
-pueda mezclarse con una corrida real. Separar el análisis de la ejecución
-(`analizar_combinado.py`) permite corregir el criterio estadístico sin repetir
-cinco horas de GPU.
-
-Dos avisos sobre los datos ya publicados de este nivel:
-
-- La columna `vara` de `data/denoising/denoising_resumen.csv` conserva los
-  valores **anteriores** al recálculo con Lloyd-Max. Comparar contra ella da
-  veredictos equivocados en `lowdim`: contra 0.1776 el mejor punto parece
-  victoria, contra 0.0977 es derrota. Las varas vigentes están en
-  `data/baselines_clasicos.csv`.
-- El diccionario `VARAS` codificado en `rbm_stack.py` también es el antiguo.
-  `denoising.py` lo sobrescribe leyendo el CSV; `rbm_stack.py` ejecutado
-  directamente, no.
+`--cuello tanh` reproduce la versión original de v4, la que colapsaba; queda
+solo como referencia histórica. Los modos `--quick` de `cierre.py`,
+`denoising.py` y `combinado.py` escriben en un directorio aparte por
+construcción, para que una prueba de humo no pueda mezclarse con una corrida
+real.
 
 ---
 
@@ -218,38 +207,40 @@ Dos avisos sobre los datos ya publicados de este nivel:
 
 ```
 .
-├── index.md                   página principal
-├── docs/                      teoría, metodología, resultados, bibliografía
+├── README.md                  resumen en inglés (portafolio)
+├── index.md                   página principal del sitio (español)
+├── docs/                      teoría, metodología, resultados, bibliografía, bitácora
 ├── code/
-│   ├── generar_tablas.py      nivel 1: cotas y baselines (sin GPU)
-│   ├── generar_figuras.py     nivel 1: figuras
+│   ├── generar_tablas.py      nivel 1: cotas y baselines históricos (sin GPU)
 │   ├── vara_definitiva.py     nivel 1: calcula la vara vigente (Lloyd-Max)
 │   ├── consolidar_varas.py    nivel 1: JSON de varas -> baselines_clasicos.csv
 │   ├── vara_tapados.py        nivel 1: vara de ber_tapados (Bayes + margen máximo)
-│   ├── ae_telecom_v4.py       nivel 2: arnés principal de autoencoders
-│   ├── gate_test.py           nivel 2: test de calibración
-│   ├── check_v4.py            nivel 2: verificación post-corrida
-│   ├── run_h200.sh            nivel 2: lanzador multi-GPU
-│   ├── cierre.py              nivel 3: paridad, convolución, datos
-│   ├── confundido.py          nivel 3: checkpoint frente a arquitectura
-│   ├── rbm_stack.py           nivel 3: preentrenamiento fiel a Hinton
-│   ├── umbral.py              nivel 3: cruzar 10⁻² con decisión blanda
-│   ├── denoising.py           nivel 3: enmascarado de entrada
-│   ├── combinado.py           nivel 3: factorial inicialización × ruido
-│   ├── analizar_combinado.py  nivel 3: análisis separado de la corrida
-│   ├── entropia_latente2.py   entropía del latente (estimador autoregresivo)
+│   ├── generar_figuras.py     nivel 1: figuras del sitio
+│   ├── figuras_readme.py      figuras del README, desde data/
+│   ├── reproducir_gpu.sh      niveles 2 y 3: todo lo que necesita GPU
+│   ├── ae_telecom_v4.py       arnés validado y barrido principal
+│   ├── check_v4.py            controles del barrido
+│   ├── gate_test*.py          calibración del arnés (el 3 es el definitivo)
+│   ├── rbm_stack.py           preentrenamiento fiel a Hinton
+│   ├── confundido.py          checkpoint frente a arquitectura
+│   ├── umbral.py              cruzar 10⁻² con decisión blanda
+│   ├── cierre.py              paridad, convolución, datos
+│   ├── entropia_latente2.py   entropía del latente
+│   ├── denoising.py           enmascarado de entrada
+│   ├── combinado.py           factorial inicialización × ruido
+│   ├── analizar_combinado.py  análisis separado de la corrida
 │   ├── build_presentacion.py  regenera el PDF de la presentación
-│   └── historico/             arneses v1–v3, solo referencia
-├── data/                      CSV y JSON de resultados
-├── figs/                      figuras regenerables (nivel 1)
-└── presentacion/              PDF de 21 páginas y su página de incrustación
+│   └── historico/             arneses v1–v3 y parches antiguos, solo referencia
+├── data/                      resultados crudos (JSON/JSONL/CSV) y logs de cada corrida
+├── figs/                      figuras regenerables
+└── presentacion/              PDF de la presentación y su página de incrustación
 ```
 
 ## Entorno de referencia
 
-El barrido se ejecuta en una GPU con soporte bf16 (probado con dos GPUs
-lógicas en paralelo). El nivel 1 se ejecutó con
-NumPy 2.4 y pandas 2.x sobre CPU, y no depende del hardware.
+Los experimentos con GPU se ejecutaron en noviembre de 2026 sobre H200 (bf16),
+Python 3.11, PyTorch 2.6 + CUDA 12.4, NumPy 2.0, pandas 2.2. El nivel 1 no
+depende del hardware.
 
 ## Publicar este sitio
 

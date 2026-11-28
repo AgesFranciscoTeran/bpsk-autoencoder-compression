@@ -129,8 +129,11 @@ rendimiento posible a cada tasa sin restricciones.
 es decodificable. Produce un códec compatible en tasa: si el canal se degrada,
 transmites menos bits y el decoder sigue funcionando.
 
-**`stacked`** (apilado) — Preentrenamiento voraz por capas: 500→250, congelar,
-250→125, etc., con ajuste fino posterior. Receta de Hinton y Salakhutdinov.
+**`stacked`** (apilado) — Cascada de compresores binarios: cada etapa comprime
+el código **binario** de la anterior (500→250→125→70→35), con ajuste fino
+posterior. Se documentó como la receta de Hinton y Salakhutdinov y **no lo es**:
+la reproducción fiel (RBM con divergencia contrastiva sobre activaciones
+continuas) es `rbm_stack.py`.
 
 ---
 
@@ -194,9 +197,9 @@ BER/BER-top90 muy superior a 1 es el argumento de viabilidad con FEC.
 **Shard** — Trozo del barrido asignado a una GPU. Con 2 GPUs se lanzan 2 shards
 que se reparten las configuraciones y corren en paralelo.
 
-**`./res 0,1`** — Los dos argumentos del lanzador: `./res` es la carpeta de
-salida, `0,1` es la lista de GPUs **lógicas** (las que ve el proceso, que pueden
-no coincidir con las físicas si hay remapeo).
+**`GPUS=0,1,2`** — La variable del lanzador `reproducir_gpu.sh`: la lista de
+GPUs **lógicas** (las que ve el proceso, que pueden no coincidir con las físicas
+si hay remapeo). Hay tres colas, una por GPU.
 
 **Smoke test** — Corrida mínima en CPU para verificar que el código arranca
 antes de gastar GPU. Solo prueba que *corre*, no que esté correcto.
