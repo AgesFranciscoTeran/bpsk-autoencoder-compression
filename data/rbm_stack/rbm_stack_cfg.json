@@ -1,0 +1,44 @@
+{
+ "cfg": {
+  "dim": 500,
+  "k": 32,
+  "markov_p": 0.05,
+  "oversample": 4,
+  "device": "cuda",
+  "n_train": 400000,
+  "n_test": 20000,
+  "batch": 4096,
+  "lr": 0.001,
+  "wd": 0.0001,
+  "ft_steps": 30000,
+  "rbm_batch": 256,
+  "rbm_lr": 0.05,
+  "rbm_wd": 0.0001,
+  "rbm_mom0": 0.5,
+  "rbm_mom1": 0.9,
+  "rbm_steps": 10000,
+  "ae_lr": 0.001,
+  "arms": [
+   "ladder_random",
+   "stacked_ae",
+   "stacked_rbm"
+  ]
+ },
+ "fuentes": [
+  "lowdim",
+  "markov",
+  "code"
+ ],
+ "seeds": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "ladder": [
+  250,
+  125,
+  70,
+  35
+ ]
+}

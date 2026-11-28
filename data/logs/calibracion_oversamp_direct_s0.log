@@ -1,0 +1,9 @@
+[gpu] NVIDIA H200
+[cfg] mode=full cuello=batchnorm steps=30000 lr=0.001 seeds=[0] trainers=['direct']
+[shard 0/1] 1 trabajos
+
+fuente      H(bits)    H/n | cota SLB por escalon
+oversamp      125.0  0.250 | L35:0.0272 L70:0.0146 L125:0.0000 L250:0.0000
+  [ok] oversamp  direct   s0 ( 485.7s) | L35:0.3481@750 L70:0.2197@3000 L125:0.0000@21750 L250:0.0000@21000
+
+Tiempo total: 485.7s  (salidas en data/barrido)

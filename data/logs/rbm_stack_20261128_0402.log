@@ -1,0 +1,341 @@
+==============================================================================
+RBM_STACK  |  escalera 500 -> 250 -> 125 -> 70 -> 35
+fuentes=['lowdim', 'markov', 'code']  semillas=[0, 1, 2, 3]  brazos=['ladder_random', 'stacked_ae', 'stacked_rbm']
+ft_steps=30000  rbm_steps/etapa=10000  n_train=400000  device=cuda
+==============================================================================
+
+[lowdim seed=0]  H=164.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0533  (2s)
+      RBM 250->125  err_recon=0.0505  (2s)
+      RBM 125-> 70  err_recon=0.0536  (2s)
+      RBM  70-> 35  err_recon=0.0722  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0132  (11s)
+      AE  250->125  err_recon=0.0139  (10s)
+      AE  125-> 70  err_recon=0.0119  (11s)
+      AE   70-> 35  err_recon=0.0125  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0393   0.0393  28500  0.0403  (52s)
+    stacked_ae      250    0.0396   0.0396  30000  0.0403  (52s)
+    stacked_rbm     250    0.0369   0.0369  28500  0.0403  (51s)
+    ladder_random   125    0.0873   0.0873  30000  0.0513  (61s)
+    stacked_ae      125    0.0722   0.0723  28500  0.0513  (58s)
+    stacked_rbm     125    0.0712   0.0711  27750  0.0513  (61s)
+    ladder_random    70    0.1408   0.1408  30000  0.0977  (69s)
+    stacked_ae       70    0.1139   0.1139  29250  0.0977  (68s)
+    stacked_rbm      70    0.1138   0.1137  24750  0.0977  (68s)
+    ladder_random    35    0.2583   0.2584  28500  0.1932  (77s)
+    stacked_ae       35    0.1836   0.1923   5250  0.1932  (78s)
+    stacked_rbm      35    0.1929   0.1961   6000  0.1932  (78s)
+
+[lowdim seed=1]  H=164.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0535  (2s)
+      RBM 250->125  err_recon=0.0506  (2s)
+      RBM 125-> 70  err_recon=0.0523  (2s)
+      RBM  70-> 35  err_recon=0.0709  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0131  (11s)
+      AE  250->125  err_recon=0.0139  (10s)
+      AE  125-> 70  err_recon=0.0120  (11s)
+      AE   70-> 35  err_recon=0.0129  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0384   0.0384  28500  0.0403  (51s)
+    stacked_ae      250    0.0396   0.0395  27750  0.0403  (51s)
+    stacked_rbm     250    0.0370   0.0369  25500  0.0403  (46s)
+    ladder_random   125    0.0822   0.0822  30000  0.0513  (60s)
+    stacked_ae      125    0.0719   0.0719  27750  0.0513  (61s)
+    stacked_rbm     125    0.0706   0.0705  28500  0.0513  (62s)
+    ladder_random    70    0.1384   0.1383  27750  0.0977  (69s)
+    stacked_ae       70    0.1143   0.1143  30000  0.0977  (68s)
+    stacked_rbm      70    0.1143   0.1143  27000  0.0977  (68s)
+    ladder_random    35    0.2521   0.2521  30000  0.1932  (78s)
+    stacked_ae       35    0.1831   0.1907   5250  0.1932  (79s)
+    stacked_rbm      35    0.1902   0.1970   6000  0.1932  (78s)
+
+[lowdim seed=2]  H=164.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0531  (2s)
+      RBM 250->125  err_recon=0.0489  (2s)
+      RBM 125-> 70  err_recon=0.0534  (2s)
+      RBM  70-> 35  err_recon=0.0714  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0129  (11s)
+      AE  250->125  err_recon=0.0138  (11s)
+      AE  125-> 70  err_recon=0.0121  (11s)
+      AE   70-> 35  err_recon=0.0127  (10s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0382   0.0382  26250  0.0403  (54s)
+    stacked_ae      250    0.0389   0.0389  30000  0.0403  (54s)
+    stacked_rbm     250    0.0367   0.0367  28500  0.0403  (53s)
+    ladder_random   125    0.0876   0.0876  29250  0.0513  (60s)
+    stacked_ae      125    0.0720   0.0721  28500  0.0513  (60s)
+    stacked_rbm     125    0.0707   0.0707  28500  0.0513  (60s)
+    ladder_random    70    0.1366   0.1366  30000  0.0977  (68s)
+    stacked_ae       70    0.1137   0.1137  28500  0.0977  (68s)
+    stacked_rbm      70    0.1135   0.1133  27750  0.0977  (69s)
+    ladder_random    35    0.2667   0.2667  28500  0.1932  (77s)
+    stacked_ae       35    0.1831   0.1908   6000  0.1932  (77s)
+    stacked_rbm      35    0.1919   0.1958   6000  0.1932  (77s)
+
+[lowdim seed=3]  H=164.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0527  (2s)
+      RBM 250->125  err_recon=0.0499  (2s)
+      RBM 125-> 70  err_recon=0.0534  (2s)
+      RBM  70-> 35  err_recon=0.0697  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0131  (11s)
+      AE  250->125  err_recon=0.0139  (11s)
+      AE  125-> 70  err_recon=0.0119  (11s)
+      AE   70-> 35  err_recon=0.0126  (10s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0386   0.0386  29250  0.0403  (51s)
+    stacked_ae      250    0.0393   0.0393  30000  0.0403  (51s)
+    stacked_rbm     250    0.0371   0.0371  29250  0.0403  (51s)
+    ladder_random   125    0.0846   0.0846  30000  0.0513  (60s)
+    stacked_ae      125    0.0717   0.0717  30000  0.0513  (61s)
+    stacked_rbm     125    0.0714   0.0714  30000  0.0513  (60s)
+    ladder_random    70    0.1348   0.1348  30000  0.0977  (68s)
+    stacked_ae       70    0.1140   0.1140  30000  0.0977  (68s)
+    stacked_rbm      70    0.1168   0.1169  29250  0.0977  (68s)
+    ladder_random    35    0.2668   0.2668  29250  0.1932  (77s)
+    stacked_ae       35    0.1835   0.1897   6000  0.1932  (77s)
+    stacked_rbm      35    0.1896   0.1952   6000  0.1932  (78s)
+
+[markov seed=0]  H=143.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0242  (2s)
+      RBM 250->125  err_recon=0.0458  (2s)
+      RBM 125-> 70  err_recon=0.0672  (2s)
+      RBM  70-> 35  err_recon=0.0827  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0051  (11s)
+      AE  250->125  err_recon=0.0137  (11s)
+      AE  125-> 70  err_recon=0.0140  (10s)
+      AE   70-> 35  err_recon=0.0157  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0135   0.0135  29250  0.0250  (52s)
+    stacked_ae      250    0.0144   0.0144  28500  0.0250  (51s)
+    stacked_rbm     250    0.0108   0.0108  28500  0.0250  (50s)
+    ladder_random   125    0.0467   0.0469  29250  0.0490  (60s)
+    stacked_ae      125    0.0454   0.0455  29250  0.0490  (61s)
+    stacked_rbm     125    0.0441   0.0465   2250  0.0490  (61s)
+    ladder_random    70    0.1006   0.1009  27000  0.0915  (68s)
+    stacked_ae       70    0.0845   0.0849  28500  0.0915  (68s)
+    stacked_rbm      70    0.0886   0.0919    750  0.0915  (68s)
+    ladder_random    35    0.2019   0.2019  30000  0.1529  (78s)
+    stacked_ae       35    0.1416   0.1529   3000  0.1529  (77s)
+    stacked_rbm      35    0.1682   0.1928    750  0.1529  (78s)
+
+[markov seed=1]  H=143.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0235  (2s)
+      RBM 250->125  err_recon=0.0453  (2s)
+      RBM 125-> 70  err_recon=0.0667  (2s)
+      RBM  70-> 35  err_recon=0.0845  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0051  (11s)
+      AE  250->125  err_recon=0.0142  (11s)
+      AE  125-> 70  err_recon=0.0140  (10s)
+      AE   70-> 35  err_recon=0.0152  (10s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0140   0.0140  29250  0.0250  (52s)
+    stacked_ae      250    0.0143   0.0143  29250  0.0250  (51s)
+    stacked_rbm     250    0.0107   0.0107  25500  0.0250  (51s)
+    ladder_random   125    0.0464   0.0465  29250  0.0490  (61s)
+    stacked_ae      125    0.0454   0.0456  29250  0.0490  (61s)
+    stacked_rbm     125    0.0440   0.0482   2250  0.0490  (61s)
+    ladder_random    70    0.0997   0.1003  28500  0.0915  (69s)
+    stacked_ae       70    0.0831   0.0845  26250  0.0915  (73s)
+    stacked_rbm      70    0.0901   0.0913    750  0.0915  (69s)
+    ladder_random    35    0.1960   0.1960  28500  0.1529  (79s)
+    stacked_ae       35    0.1422   0.1545   3000  0.1529  (79s)
+    stacked_rbm      35    0.1743   0.1783    750  0.1529  (79s)
+
+[markov seed=2]  H=143.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0238  (2s)
+      RBM 250->125  err_recon=0.0460  (2s)
+      RBM 125-> 70  err_recon=0.0672  (2s)
+      RBM  70-> 35  err_recon=0.0835  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0052  (11s)
+      AE  250->125  err_recon=0.0142  (11s)
+      AE  125-> 70  err_recon=0.0138  (11s)
+      AE   70-> 35  err_recon=0.0154  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0130   0.0130  29250  0.0250  (52s)
+    stacked_ae      250    0.0142   0.0142  28500  0.0250  (52s)
+    stacked_rbm     250    0.0107   0.0106  24750  0.0250  (52s)
+    ladder_random   125    0.0463   0.0467  29250  0.0490  (62s)
+    stacked_ae      125    0.0454   0.0456  29250  0.0490  (62s)
+    stacked_rbm     125    0.0439   0.0489   2250  0.0490  (61s)
+    ladder_random    70    0.1013   0.1016  28500  0.0915  (69s)
+    stacked_ae       70    0.0840   0.0860  29250  0.0915  (69s)
+    stacked_rbm      70    0.0887   0.0923    750  0.0915  (69s)
+    ladder_random    35    0.2008   0.2008  30000  0.1529  (79s)
+    stacked_ae       35    0.1414   0.1557   3000  0.1529  (78s)
+    stacked_rbm      35    0.1740   0.1934    750  0.1529  (78s)
+
+[markov seed=3]  H=143.9 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.0249  (2s)
+      RBM 250->125  err_recon=0.0465  (2s)
+      RBM 125-> 70  err_recon=0.0628  (2s)
+      RBM  70-> 35  err_recon=0.0819  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.0055  (11s)
+      AE  250->125  err_recon=0.0143  (11s)
+      AE  125-> 70  err_recon=0.0144  (11s)
+      AE   70-> 35  err_recon=0.0153  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.0136   0.0136  30000  0.0250  (52s)
+    stacked_ae      250    0.0142   0.0142  30000  0.0250  (51s)
+    stacked_rbm     250    0.0106   0.0106  28500  0.0250  (52s)
+    ladder_random   125    0.0461   0.0463  29250  0.0490  (61s)
+    stacked_ae      125    0.0463   0.0465  29250  0.0490  (61s)
+    stacked_rbm     125    0.0443   0.0469   2250  0.0490  (61s)
+    ladder_random    70    0.1025   0.1029  27750  0.0915  (69s)
+    stacked_ae       70    0.0837   0.0842  28500  0.0915  (69s)
+    stacked_rbm      70    0.0892   0.0926    750  0.0915  (69s)
+    ladder_random    35    0.1930   0.1931  28500  0.1529  (78s)
+    stacked_ae       35    0.1422   0.1566   3000  0.1529  (78s)
+    stacked_rbm      35    0.1762   0.1896    750  0.1529  (79s)
+
+[code seed=0]  H=250.0 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.1756  (2s)
+      RBM 250->125  err_recon=0.1369  (2s)
+      RBM 125-> 70  err_recon=0.1052  (2s)
+      RBM  70-> 35  err_recon=0.0700  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.1173  (11s)
+      AE  250->125  err_recon=0.0320  (10s)
+      AE  125-> 70  err_recon=0.0168  (11s)
+      AE   70-> 35  err_recon=0.0154  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.2476   0.2804   1500  0.0000  (54s)
+    stacked_ae      250    0.2497   0.2819    750  0.0000  (52s)
+    stacked_rbm     250    0.2471   0.2471  28500  0.0000  (52s)
+    ladder_random   125    0.3443   0.3662   1500  0.3317  (61s)
+    stacked_ae      125    0.3446   0.3715    750  0.3317  (63s)
+    stacked_rbm     125    0.3648   0.3648  28500  0.3317  (62s)
+    ladder_random    70    0.4036   0.4040   2250  0.3772  (69s)
+    stacked_ae       70    0.3924   0.4277   2250  0.3772  (70s)
+    stacked_rbm      70    0.4131   0.4133  25500  0.3772  (70s)
+    ladder_random    35    0.4335   0.4335  29250  0.4143  (80s)
+    stacked_ae       35    0.4249   0.4625   2250  0.4143  (80s)
+    stacked_rbm      35    0.4418   0.4495   4500  0.4143  (80s)
+
+[code seed=1]  H=250.0 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.1769  (2s)
+      RBM 250->125  err_recon=0.1397  (2s)
+      RBM 125-> 70  err_recon=0.1088  (2s)
+      RBM  70-> 35  err_recon=0.0746  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.1157  (10s)
+      AE  250->125  err_recon=0.0321  (11s)
+      AE  125-> 70  err_recon=0.0173  (11s)
+      AE   70-> 35  err_recon=0.0155  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.2477   0.2783   1500  0.0000  (52s)
+    stacked_ae      250    0.2502   0.2828    750  0.0000  (52s)
+    stacked_rbm     250    0.2529   0.2529  30000  0.0000  (52s)
+    ladder_random   125    0.3441   0.3645   1500  0.3317  (61s)
+    stacked_ae      125    0.3454   0.3725    750  0.3317  (62s)
+    stacked_rbm     125    0.3693   0.3693  30000  0.3317  (62s)
+    ladder_random    70    0.4052   0.4082   2250  0.3772  (70s)
+    stacked_ae       70    0.3934   0.4274   2250  0.3772  (70s)
+    stacked_rbm      70    0.4141   0.4266   2250  0.3772  (70s)
+    ladder_random    35    0.4350   0.4356  18000  0.4143  (80s)
+    stacked_ae       35    0.4258   0.4628   2250  0.4143  (80s)
+    stacked_rbm      35    0.4420   0.4617   2250  0.4143  (77s)
+
+[code seed=2]  H=250.0 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.1761  (2s)
+      RBM 250->125  err_recon=0.1383  (2s)
+      RBM 125-> 70  err_recon=0.1067  (2s)
+      RBM  70-> 35  err_recon=0.0703  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.1174  (10s)
+      AE  250->125  err_recon=0.0318  (11s)
+      AE  125-> 70  err_recon=0.0171  (10s)
+      AE   70-> 35  err_recon=0.0156  (10s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.2477   0.2859   1500  0.0000  (51s)
+    stacked_ae      250    0.2498   0.2809    750  0.0000  (52s)
+    stacked_rbm     250    0.2451   0.2451  29250  0.0000  (52s)
+    ladder_random   125    0.3437   0.3668   1500  0.3317  (62s)
+    stacked_ae      125    0.3448   0.3727    750  0.3317  (61s)
+    stacked_rbm     125    0.3671   0.3681   6750  0.3317  (63s)
+    ladder_random    70    0.4056   0.4062   2250  0.3772  (70s)
+    stacked_ae       70    0.3933   0.4279   2250  0.3772  (69s)
+    stacked_rbm      70    0.4113   0.4222   3000  0.3772  (70s)
+    ladder_random    35    0.4341   0.4341  18000  0.4143  (80s)
+    stacked_ae       35    0.4257   0.4624   2250  0.4143  (80s)
+    stacked_rbm      35    0.4381   0.4522   3750  0.4143  (79s)
+
+[code seed=3]  H=250.0 bits  train=400000 val=20000 test=20000
+    preentrenamiento RBM:
+      RBM 500->250  err_recon=0.1766  (2s)
+      RBM 250->125  err_recon=0.1397  (2s)
+      RBM 125-> 70  err_recon=0.1099  (2s)
+      RBM  70-> 35  err_recon=0.0766  (2s)
+    preentrenamiento AE:
+      AE  500->250  err_recon=0.1171  (11s)
+      AE  250->125  err_recon=0.0319  (11s)
+      AE  125-> 70  err_recon=0.0172  (11s)
+      AE   70-> 35  err_recon=0.0154  (11s)
+    brazo             L  BER test    final  @step    vara
+    ladder_random   250    0.2476   0.2762   1500  0.0000  (52s)
+    stacked_ae      250    0.2497   0.2751    750  0.0000  (52s)
+    stacked_rbm     250    0.2389   0.2389  28500  0.0000  (52s)
+    ladder_random   125    0.3437   0.3681   1500  0.3317  (61s)
+    stacked_ae      125    0.3449   0.3725    750  0.3317  (61s)
+    stacked_rbm     125    0.3682   0.3682  29250  0.3317  (59s)
+    ladder_random    70    0.4057   0.4162   2250  0.3772  (68s)
+    stacked_ae       70    0.3931   0.4278   2250  0.3772  (70s)
+    stacked_rbm      70    0.4141   0.4256   2250  0.3772  (71s)
+    ladder_random    35    0.4345   0.4346  24750  0.4143  (80s)
+    stacked_ae       35    0.4263   0.4629   2250  0.4143  (79s)
+    stacked_rbm      35    0.4413   0.4624   3000  0.4143  (80s)
+
+==============================================================================
+RESUMEN  (media +/- sd sobre semillas; BER de test al mejor checkpoint)
+==============================================================================
+code     L= 35  ladder_random=0.4343+/-0.0006  stacked_ae=0.4257+/-0.0006  stacked_rbm=0.4408+/-0.0018  vara=0.4143
+code     L= 70  ladder_random=0.4050+/-0.0010  stacked_ae=0.3931+/-0.0004  stacked_rbm=0.4131+/-0.0013  vara=0.3772
+code     L=125  ladder_random=0.3440+/-0.0003  stacked_ae=0.3449+/-0.0003  stacked_rbm=0.3673+/-0.0019  vara=0.3317
+code     L=250  ladder_random=0.2477+/-0.0001  stacked_ae=0.2499+/-0.0002  stacked_rbm=0.2460+/-0.0058  vara=0.0000
+lowdim   L= 35  ladder_random=0.2610+/-0.0071  stacked_ae=0.1833+/-0.0003  stacked_rbm=0.1911+/-0.0015  vara=0.1932
+lowdim   L= 70  ladder_random=0.1376+/-0.0026  stacked_ae=0.1140+/-0.0002  stacked_rbm=0.1146+/-0.0015  vara=0.0977
+lowdim   L=125  ladder_random=0.0854+/-0.0025  stacked_ae=0.0720+/-0.0002  stacked_rbm=0.0710+/-0.0004  vara=0.0513
+lowdim   L=250  ladder_random=0.0386+/-0.0005  stacked_ae=0.0394+/-0.0003  stacked_rbm=0.0369+/-0.0002  vara=0.0403
+markov   L= 35  ladder_random=0.1979+/-0.0042  stacked_ae=0.1418+/-0.0004  stacked_rbm=0.1732+/-0.0034  vara=0.1529
+markov   L= 70  ladder_random=0.1010+/-0.0012  stacked_ae=0.0838+/-0.0006  stacked_rbm=0.0891+/-0.0007  vara=0.0915
+markov   L=125  ladder_random=0.0464+/-0.0002  stacked_ae=0.0456+/-0.0005  stacked_rbm=0.0441+/-0.0002  vara=0.0490
+markov   L=250  ladder_random=0.0135+/-0.0004  stacked_ae=0.0143+/-0.0001  stacked_rbm=0.0107+/-0.0001  vara=0.0250
+
+CONTRASTE CON LA PREDICCION
+  lowdim   L=250: RBM<random en 4/4  RBM<AE en 4/4  RBM-AE=-0.0024  DIFERENCIA
+  lowdim   L=125: RBM<random en 4/4  RBM<AE en 4/4  RBM-AE=-0.0010  EMPATE
+  lowdim   L= 70: RBM<random en 4/4  RBM<AE en 2/4  RBM-AE=+0.0006  EMPATE
+  lowdim   L= 35: RBM<random en 4/4  RBM<AE en 0/4  RBM-AE=+0.0078  DIFERENCIA
+  markov   L=250: RBM<random en 4/4  RBM<AE en 4/4  RBM-AE=-0.0036  DIFERENCIA
+  markov   L=125: RBM<random en 4/4  RBM<AE en 4/4  RBM-AE=-0.0016  DIFERENCIA
+  markov   L= 70: RBM<random en 4/4  RBM<AE en 0/4  RBM-AE=+0.0053  DIFERENCIA
+  markov   L= 35: RBM<random en 4/4  RBM<AE en 0/4  RBM-AE=+0.0313  DIFERENCIA
+  code     L=250: RBM<random en 3/4  RBM<AE en 3/4  RBM-AE=-0.0039  EMPATE
+  code     L=125: RBM<random en 0/4  RBM<AE en 0/4  RBM-AE=+0.0224  DIFERENCIA
+  code     L= 70: RBM<random en 0/4  RBM<AE en 0/4  RBM-AE=+0.0201  DIFERENCIA
+  code     L= 35: RBM<random en 0/4  RBM<AE en 0/4  RBM-AE=+0.0151  DIFERENCIA
+
+  Prediccion 1 (RBM pierde contra ladder_random 4/4 en lowdim/markov)
+  Prediccion 2 (RBM empata con stacked_ae)
+  Prediccion 3 (en code, todo al nivel de ruido)
+  Si RBM<random sale consistente, el culpable era el OBJETIVO por
+  etapa, no el esquema voraz: cambia la respuesta a la pregunta 5.

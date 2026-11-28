@@ -1,0 +1,74 @@
+[
+ {
+  "n_in": 10,
+  "grado": 1,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 10,
+  "grado": 2,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 10,
+  "grado": 3,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 10,
+  "grado": 4,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 100,
+  "grado": 1,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 100,
+  "grado": 2,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 100,
+  "grado": 3,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 100,
+  "grado": 4,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 500,
+  "grado": 1,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 500,
+  "grado": 2,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 500,
+  "grado": 3,
+  "acc_train": 1.0,
+  "acc_test": 1.0
+ },
+ {
+  "n_in": 500,
+  "grado": 4,
+  "acc_train": 1.0,
+  "acc_test": 0.49949997663497925
+ }
+]

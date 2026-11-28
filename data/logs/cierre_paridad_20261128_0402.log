@@ -1,0 +1,25 @@
+[device] cuda (NVIDIA H200)
+
+==========================================================================
+ETAPA 1 - PARIDAD: que impide aprender XOR de grado d?
+==========================================================================
+  n_in   d  acc_train  acc_test  veredicto
+    10   1     1.0000    1.0000  APRENDE
+    10   2     1.0000    1.0000  APRENDE
+    10   3     1.0000    1.0000  APRENDE
+    10   4     1.0000    1.0000  APRENDE
+   100   1     1.0000    1.0000  APRENDE
+   100   2     1.0000    1.0000  APRENDE
+   100   3     1.0000    1.0000  APRENDE
+   100   4     1.0000    1.0000  APRENDE
+   500   1     1.0000    1.0000  APRENDE
+   500   2     1.0000    1.0000  APRENDE
+   500   3     1.0000    1.0000  APRENDE
+   500   4     1.0000    0.4995  FALLA (azar) [memoriza]
+
+  INTERPRETACION:
+    d=2: aprende siempre -> este grado NO es una barrera
+    d=3: aprende siempre -> este grado NO es una barrera
+    d=4: aprende con n_in chico, falla con n_in grande -> el cuello es la BUSQUEDA del subconjunto
+
+Tiempo total: 359s  (salidas en /home/fteran/autoencoders/data/cierre)

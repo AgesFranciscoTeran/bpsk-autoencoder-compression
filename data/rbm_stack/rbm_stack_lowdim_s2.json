@@ -1,0 +1,210 @@
+{
+ "fuente": "lowdim",
+ "seed": 2,
+ "log_rbm": [
+  {
+   "etapa": 0,
+   "n_v": 500,
+   "n_h": 250,
+   "recon_err": 0.05310799926519394,
+   "seg": 2.0
+  },
+  {
+   "etapa": 1,
+   "n_v": 250,
+   "n_h": 125,
+   "recon_err": 0.04885666072368622,
+   "seg": 2.0
+  },
+  {
+   "etapa": 2,
+   "n_v": 125,
+   "n_h": 70,
+   "recon_err": 0.05342286080121994,
+   "seg": 2.0
+  },
+  {
+   "etapa": 3,
+   "n_v": 70,
+   "n_h": 35,
+   "recon_err": 0.07136323302984238,
+   "seg": 2.0
+  }
+ ],
+ "log_ae": [
+  {
+   "etapa": 0,
+   "n_v": 500,
+   "n_h": 250,
+   "recon_err": 0.01288579311221838,
+   "seg": 10.7
+  },
+  {
+   "etapa": 1,
+   "n_v": 250,
+   "n_h": 125,
+   "recon_err": 0.013805145397782326,
+   "seg": 10.8
+  },
+  {
+   "etapa": 2,
+   "n_v": 125,
+   "n_h": 70,
+   "recon_err": 0.012051956728100777,
+   "seg": 10.9
+  },
+  {
+   "etapa": 3,
+   "n_v": 70,
+   "n_h": 35,
+   "recon_err": 0.01272851973772049,
+   "seg": 10.5
+  }
+ ],
+ "filas": [
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "ladder_random",
+   "L": 250,
+   "rate": 0.5,
+   "vara": 0.0403,
+   "ber_test": 0.038218699395656586,
+   "ber_test_final": 0.038155101239681244,
+   "ber_val": 0.038119301199913025,
+   "mejor_step": 26250
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_ae",
+   "L": 250,
+   "rate": 0.5,
+   "vara": 0.0403,
+   "ber_test": 0.03893730044364929,
+   "ber_test_final": 0.03893730044364929,
+   "ber_val": 0.03892819955945015,
+   "mejor_step": 30000
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_rbm",
+   "L": 250,
+   "rate": 0.5,
+   "vara": 0.0403,
+   "ber_test": 0.03672049939632416,
+   "ber_test_final": 0.03668760135769844,
+   "ber_val": 0.03675369918346405,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "ladder_random",
+   "L": 125,
+   "rate": 0.25,
+   "vara": 0.0513,
+   "ber_test": 0.08755029737949371,
+   "ber_test_final": 0.08757620304822922,
+   "ber_val": 0.08768419921398163,
+   "mejor_step": 29250
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_ae",
+   "L": 125,
+   "rate": 0.25,
+   "vara": 0.0513,
+   "ber_test": 0.07203199714422226,
+   "ber_test_final": 0.07206229865550995,
+   "ber_val": 0.07198750227689743,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_rbm",
+   "L": 125,
+   "rate": 0.25,
+   "vara": 0.0513,
+   "ber_test": 0.07072100043296814,
+   "ber_test_final": 0.07071030139923096,
+   "ber_val": 0.07046069949865341,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "ladder_random",
+   "L": 70,
+   "rate": 0.14,
+   "vara": 0.0977,
+   "ber_test": 0.1365973949432373,
+   "ber_test_final": 0.1365973949432373,
+   "ber_val": 0.13650740683078766,
+   "mejor_step": 30000
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_ae",
+   "L": 70,
+   "rate": 0.14,
+   "vara": 0.0977,
+   "ber_test": 0.11368570476770401,
+   "ber_test_final": 0.11365880072116852,
+   "ber_val": 0.1138112023472786,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_rbm",
+   "L": 70,
+   "rate": 0.14,
+   "vara": 0.0977,
+   "ber_test": 0.11346060037612915,
+   "ber_test_final": 0.11330800503492355,
+   "ber_val": 0.11334860324859619,
+   "mejor_step": 27750
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "ladder_random",
+   "L": 35,
+   "rate": 0.07,
+   "vara": 0.1932,
+   "ber_test": 0.2667224109172821,
+   "ber_test_final": 0.2667401134967804,
+   "ber_val": 0.2663409113883972,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_ae",
+   "L": 35,
+   "rate": 0.07,
+   "vara": 0.1932,
+   "ber_test": 0.18307940661907196,
+   "ber_test_final": 0.19078899919986725,
+   "ber_val": 0.1832055002450943,
+   "mejor_step": 6000
+  },
+  {
+   "fuente": "lowdim",
+   "seed": 2,
+   "arm": "stacked_rbm",
+   "L": 35,
+   "rate": 0.07,
+   "vara": 0.1932,
+   "ber_test": 0.19192729890346527,
+   "ber_test_final": 0.19581890106201172,
+   "ber_val": 0.19148799777030945,
+   "mejor_step": 6000
+  }
+ ]
+}

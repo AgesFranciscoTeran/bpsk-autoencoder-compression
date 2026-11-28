@@ -1,0 +1,17 @@
+{
+ "fuente": "oversamp",
+ "L": 250,
+ "seed": 0,
+ "H_fuente": 125.0,
+ "L_sobre_H": 2.0,
+ "ber_test": 1.6999999843392288e-06,
+ "best_step": 17250,
+ "H_marginal": 249.99363168143805,
+ "H_ar_lineal": 158.61867520139407,
+ "H_ar_gru": 249.07578050094813,
+ "H_mejor": 158.61867520139407,
+ "cota_fano": 124.98248258165815,
+ "redundancia_pct": 36.55252991944237,
+ "fano_violada": false,
+ "bits_muertos": 0
+}

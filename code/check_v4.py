@@ -111,12 +111,22 @@ def main(outdir):
     else:
         print(f"{OK} monotonia en todas las (fuente, modo, semilla)")
 
+    # La calibracion es la del arnes: un autoencoder extremo a extremo (direct,
+    # nested). La cascada `stacked` comprime codigos binarios etapa por etapa y
+    # puede perder informacion por diseno; se informa, pero no es la prueba.
     cal = m[(m.regime == "oversamp") & (m.latent_bits >= 125)]
-    if len(cal):
-        mx = cal.test_ber.max()
-        print(f"{OK if mx < 0.005 else BAD} calibracion oversamp L>=125: BER max {mx:.2e} "
-              f"(debe ser ~0: al AE le sobra capacidad)")
-        fallas += int(mx >= 0.005)
+    for t in modos:
+        c = cal[cal.train_mode == t]
+        if c.empty:
+            continue
+        mx = c.test_ber.max()
+        if t in ("direct", "nested"):
+            print(f"{OK if mx < 0.005 else BAD} calibracion oversamp L>=125, {t}: "
+                  f"BER max {mx:.2e} (debe ser ~0: al AE le sobra capacidad)")
+            fallas += int(mx >= 0.005)
+        else:
+            print(f"  info calibracion oversamp L>=125, {t}: BER max {mx:.2e} "
+                  f"(cascada, no es la prueba del arnes)")
 
     # ---------------------------------------------------------------- 3
     sec("3. RESULTADO PRINCIPAL, MODO FIJO: AE vs vara (Lloyd-Max) vs cota")

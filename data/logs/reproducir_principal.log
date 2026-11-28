@@ -1,0 +1,163 @@
+[*] humo en CPU del arnes antes de gastar GPU
+[04:02] GPU 1  inicia  barrido_shard0  -> data/logs/barrido_shard0_20261128_0402.log
+[04:02] GPU 2  inicia  barrido_shard1  -> data/logs/barrido_shard1_20261128_0402.log
+[04:02] GPU 0  inicia  rbm_stack  -> data/logs/rbm_stack_20261128_0402.log
+[06:52] GPU 0  termina rbm_stack
+[06:52] GPU 0  inicia  umbral  -> data/logs/umbral_20261128_0402.log
+[07:01] GPU 0  termina umbral
+[07:01] GPU 0  inicia  entropia  -> data/logs/entropia_20261128_0402.log
+[07:12] GPU 0  termina entropia
+[07:12] GPU 0  inicia  cierre_paridad  -> data/logs/cierre_paridad_20261128_0402.log
+[07:18] GPU 0  termina cierre_paridad
+[07:18] GPU 0  inicia  cierre_datos  -> data/logs/cierre_datos_20261128_0402.log
+[07:50] GPU 0  termina cierre_datos
+[10:29] GPU 2  termina barrido_shard1
+[10:29] GPU 2  inicia  gate_test3  -> data/logs/gate_test3_20261128_0402.log
+[10:34] GPU 1  termina barrido_shard0
+[10:34] GPU 1  inicia  confundido  -> data/logs/confundido_20261128_0402.log
+[10:36] GPU 2  termina gate_test3
+[10:36] GPU 2  inicia  cierre_conv  -> data/logs/cierre_conv_20261128_0402.log
+[11:23] GPU 1  termina confundido
+[17:36] GPU 2  termina cierre_conv
+[*] consolidando el barrido
+
+==============================================================================
+1. COMPLETITUD
+==============================================================================
+  modos=['direct', 'nested', 'stacked']  semillas=[np.int64(0), np.int64(1), np.int64(2), np.int64(3)]  filas=240
+  OK   5 fuentes x 3 modos x 4 semillas completas
+  OK   filas con NaN: 0
+
+==============================================================================
+2. CONTROLES DE SANIDAD  (si algo falla aqui, el resto no vale)
+==============================================================================
+  OK   ninguna fila viola la cota de Shannon
+  OK   'random' no comprime (control negativo)
+         brecha train/test media en 'random': +0.0102 (memoriza, esperado)
+  OK   monotonia en todas las (fuente, modo, semilla)
+  OK   calibracion oversamp L>=125, direct: BER max 3.78e-04 (debe ser ~0: al AE le sobra capacidad)
+  OK   calibracion oversamp L>=125, nested: BER max 8.87e-04 (debe ser ~0: al AE le sobra capacidad)
+  info calibracion oversamp L>=125, stacked: BER max 2.13e-02 (cascada, no es la prueba del arnes)
+
+==============================================================================
+3. RESULTADO PRINCIPAL, MODO FIJO: AE vs vara (Lloyd-Max) vs cota
+==============================================================================
+fuente       L            direct            nested           stacked     vara     SLB
+code        35 0.4187±0.0002 0/4 0.4189±0.0002 0/4 0.4860±0.0016 0/4   0.4143  0.0881
+code        70 0.3832±0.0001 0/4 0.3838±0.0001 0/4 0.4444±0.0051 0/4   0.3772  0.0684
+code       125 0.3427±0.0002 0/4 0.3440±0.0002 0/4 0.3769±0.0086 0/4   0.3317  0.0417
+code       250 0.1938±0.0068 0/4 0.3065±0.0008 0/4 0.1867±0.0041 0/4   0.0000  0.0000
+lowdim      35 0.1860±0.0007 4/4 0.1949±0.0007 0/4 0.2733±0.0006 0/4   0.1932  0.0439
+lowdim      70 0.1057±0.0004 0/4 0.1240±0.0013 0/4 0.1834±0.0012 0/4   0.0977  0.0291
+lowdim     125 0.0596±0.0010 0/4 0.0889±0.0007 0/4 0.1006±0.0004 0/4   0.0513  0.0099
+lowdim     250 0.0526±0.0003 0/4 0.0509±0.0003 0/4 0.0505±0.0003 0/4   0.0403  0.0000
+markov      35 0.1474±0.0012 4/4 0.1475±0.0005 4/4 0.2340±0.0041 0/4   0.1529  0.0348
+markov      70 0.0881±0.0003 4/4 0.0954±0.0005 0/4 0.1237±0.0039 0/4   0.0915  0.0211
+markov     125 0.0510±0.0002 0/4 0.0685±0.0006 0/4 0.0723±0.0026 0/4   0.0490  0.0040
+markov     250 0.0304±0.0003 0/4 0.0472±0.0007 0/4 0.0345±0.0013 0/4   0.0250  0.0000
+oversamp    35 0.3454±0.0024 0/4 0.3598±0.0003 0/4 0.4428±0.0214 0/4   0.3200  0.0272
+oversamp    70 0.2198±0.0000 4/4 0.2200±0.0001 4/4 0.2926±0.0172 0/4   0.2277  0.0146
+oversamp   125 0.0000±0.0001 0/4 0.0006±0.0002 0/4 0.0168±0.0040 0/4   0.0000  0.0000
+oversamp   250 0.0001±0.0002 0/4 0.0006±0.0002 0/4 0.0000±0.0000 0/4   0.0000  0.0000
+random      35 0.4186±0.0001 0/4 0.4188±0.0000 0/4 0.4847±0.0042 0/4   0.4143  0.3455
+random      70 0.3832±0.0001 0/4 0.3839±0.0001 0/4 0.4515±0.0030 0/4   0.3770  0.2834
+random     125 0.3433±0.0005 0/4 0.3440±0.0002 0/4 0.3918±0.0028 0/4   0.3317  0.2145
+random     250 0.2502±0.0013 0/4 0.3064±0.0001 0/4 0.2525±0.0023 0/4   0.2471  0.1100
+
+  'k/n' = semillas en las que ese modo gana a la vara. Una victoria se
+  afirma solo con n/n en un modo fijado de antemano.
+  direct  : gana en todas las semillas en 4/16 puntos no triviales
+  nested  : gana en todas las semillas en 2/16 puntos no triviales
+  stacked : gana en todas las semillas en 0/16 puntos no triviales
+
+==============================================================================
+4. COSTO DE LA ANIDACION (nested - direct), por semilla
+==============================================================================
+  mediana +0.0012  media +0.0142  p10 +0.0000  p90 +0.0328  (n=80)
+latent_bits     35      70      125     250
+regime                                     
+code         0.0001  0.0006  0.0013  0.1141
+lowdim       0.0091  0.0178  0.0294 -0.0017
+markov       0.0004  0.0071  0.0175  0.0168
+oversamp     0.0143  0.0003  0.0006  0.0006
+random       0.0002  0.0006  0.0006  0.0562
+
+==============================================================================
+5. ESTRUCTURA DE CONFIANZA  (BER / BER del 90 % mas confiable)
+==============================================================================
+  regime train_mode  latent_bits    ber  top90  factor
+    code     direct           35 0.4187 0.4104  1.0203
+    code     direct           70 0.3832 0.3713  1.0322
+    code     direct          125 0.3427 0.3267  1.0489
+    code     direct          250 0.1938 0.1600  1.2117
+    code     nested           35 0.4189 0.4106  1.0202
+    code     nested           70 0.3838 0.3720  1.0318
+    code     nested          125 0.3440 0.3281  1.0483
+    code     nested          250 0.3065 0.2870  1.0681
+    code    stacked           35 0.4860 0.4845  1.0030
+    code    stacked           70 0.4444 0.4383  1.0139
+    code    stacked          125 0.3769 0.3632  1.0376
+    code    stacked          250 0.1867 0.1521  1.2278
+  lowdim     direct           35 0.1860 0.1554  1.1967
+  lowdim     direct           70 0.1057 0.0702  1.5050
+  lowdim     direct          125 0.0596 0.0259  2.2982
+  lowdim     direct          250 0.0526 0.0200  2.6303
+  lowdim     nested           35 0.1949 0.1651  1.1809
+  lowdim     nested           70 0.1240 0.0892  1.3890
+  lowdim     nested          125 0.0889 0.0533  1.6659
+  lowdim     nested          250 0.0509 0.0186  2.7311
+  lowdim    stacked           35 0.2733 0.2505  1.0909
+  lowdim    stacked           70 0.1834 0.1526  1.2016
+  lowdim    stacked          125 0.1006 0.0651  1.5452
+  lowdim    stacked          250 0.0505 0.0183  2.7623
+  markov     direct           35 0.1474 0.1157  1.2747
+  markov     direct           70 0.0881 0.0545  1.6187
+  markov     direct          125 0.0510 0.0207  2.4585
+  markov     direct          250 0.0304 0.0064  4.7710
+  markov     nested           35 0.1475 0.1155  1.2766
+  markov     nested           70 0.0954 0.0615  1.5497
+  markov     nested          125 0.0685 0.0353  1.9388
+  markov     nested          250 0.0472 0.0162  2.9137
+  markov    stacked           35 0.2340 0.2080  1.1251
+  markov    stacked           70 0.1237 0.0903  1.3698
+  markov    stacked          125 0.0723 0.0389  1.8574
+  markov    stacked          250 0.0345 0.0083  4.1623
+oversamp     direct           35 0.3454 0.3285  1.0514
+oversamp     direct           70 0.2198 0.1887  1.1644
+oversamp     direct          125 0.0001 0.0001  1.0440
+oversamp     direct          250 0.0004 0.0003  1.4543
+oversamp     nested           35 0.3598 0.3443  1.0452
+oversamp     nested           70 0.2200 0.1890  1.1643
+oversamp     nested          125 0.0006 0.0005  1.2443
+oversamp     nested          250 0.0006 0.0004  1.4941
+oversamp    stacked           35 0.4428 0.4368  1.0138
+oversamp    stacked           70 0.2926 0.2698  1.0844
+oversamp    stacked          125 0.0168 0.0020  8.3286
+
+  factor >> 1: los errores se concentran en bits que el propio decoder
+  marca como dudosos -> favorable a FEC de decision blanda. ~1: repartidos.
+
+==============================================================================
+6. ESTABILIDAD  (final - mejor checkpoint; paso del mejor)
+==============================================================================
+  regime train_mode  degr_mediana  degr_max  paso_mediano  paso_min
+    code     direct        0.0404    0.0534         750.0       750
+    code     nested        0.0316    0.0446         750.0       750
+    code    stacked        0.0021    0.0192       13500.0       750
+  lowdim     direct        0.0007    0.0112       24750.0      5250
+  lowdim     nested        0.0004    0.0016       24375.0     23250
+  lowdim    stacked        0.0056    0.0150         750.0       750
+  markov     direct        0.0025    0.0042       12000.0      3000
+  markov     nested        0.0004    0.0017       20250.0     15000
+  markov    stacked        0.0023    0.0114       18750.0      3000
+oversamp     direct        0.0255    0.0964        2250.0       750
+oversamp     nested        0.0133    0.0223        3750.0      2250
+oversamp    stacked        0.0418    0.0708        1500.0       750
+  random     direct        0.0447    0.0536         750.0       750
+  random     nested        0.0385    0.0460         750.0       750
+  random    stacked        0.0068    0.0144        1500.0       750
+
+[guardado] data/barrido/v4_revision.csv
+
+TODOS LOS CONTROLES PASAN
+[*] listo: Sat Nov 28 05:37:01 PM UTC 2026

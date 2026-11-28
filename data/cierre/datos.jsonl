@@ -1,0 +1,16 @@
+{"n_train": 200000, "seed": 0, "ber": 0.10711265355348587, "pasos": 30000, "epocas_equiv": 614.4, "ber_val": 0.10723549872636795, "best_step": 21750}
+{"n_train": 400000, "seed": 0, "ber": 0.10502330213785172, "pasos": 30000, "epocas_equiv": 307.2, "ber_val": 0.10492630302906036, "best_step": 24000}
+{"n_train": 800000, "seed": 0, "ber": 0.10483229905366898, "pasos": 30000, "epocas_equiv": 153.6, "ber_val": 0.10506629943847656, "best_step": 24000}
+{"n_train": 1600000, "seed": 0, "ber": 0.10509215295314789, "pasos": 30000, "epocas_equiv": 76.8, "ber_val": 0.10526619851589203, "best_step": 21000}
+{"n_train": 200000, "seed": 1, "ber": 0.1079462543129921, "pasos": 30000, "epocas_equiv": 614.4, "ber_val": 0.10806380212306976, "best_step": 21750}
+{"n_train": 400000, "seed": 1, "ber": 0.10505574941635132, "pasos": 30000, "epocas_equiv": 307.2, "ber_val": 0.10496599972248077, "best_step": 24000}
+{"n_train": 800000, "seed": 1, "ber": 0.10433810204267502, "pasos": 30000, "epocas_equiv": 153.6, "ber_val": 0.10450400412082672, "best_step": 27750}
+{"n_train": 1600000, "seed": 1, "ber": 0.10391475260257721, "pasos": 30000, "epocas_equiv": 76.8, "ber_val": 0.10367870330810547, "best_step": 27750}
+{"n_train": 200000, "seed": 2, "ber": 0.1097976490855217, "pasos": 30000, "epocas_equiv": 614.4, "ber_val": 0.1097177043557167, "best_step": 21750}
+{"n_train": 400000, "seed": 2, "ber": 0.10340145230293274, "pasos": 30000, "epocas_equiv": 307.2, "ber_val": 0.10360749810934067, "best_step": 27750}
+{"n_train": 800000, "seed": 2, "ber": 0.10478059947490692, "pasos": 30000, "epocas_equiv": 153.6, "ber_val": 0.10445570200681686, "best_step": 24000}
+{"n_train": 1600000, "seed": 2, "ber": 0.10555940121412277, "pasos": 30000, "epocas_equiv": 76.8, "ber_val": 0.10531739890575409, "best_step": 27000}
+{"n_train": 200000, "seed": 3, "ber": 0.1079087033867836, "pasos": 30000, "epocas_equiv": 614.4, "ber_val": 0.10820110142230988, "best_step": 20250}
+{"n_train": 400000, "seed": 3, "ber": 0.10615835338830948, "pasos": 30000, "epocas_equiv": 307.2, "ber_val": 0.10607659816741943, "best_step": 27750}
+{"n_train": 800000, "seed": 3, "ber": 0.10475920140743256, "pasos": 30000, "epocas_equiv": 153.6, "ber_val": 0.10468459874391556, "best_step": 25500}
+{"n_train": 1600000, "seed": 3, "ber": 0.10486055165529251, "pasos": 30000, "epocas_equiv": 76.8, "ber_val": 0.10456839948892593, "best_step": 27750}

@@ -1,0 +1,17 @@
+{
+ "fuente": "lowdim",
+ "L": 35,
+ "seed": 0,
+ "H_fuente": 164.91226808118543,
+ "L_sobre_H": 0.21223405879524795,
+ "ber_test": 0.18827944993972778,
+ "best_step": 26250,
+ "H_marginal": 34.688488560188176,
+ "H_ar_lineal": 34.52988464609371,
+ "H_ar_gru": 34.760801512654,
+ "H_mejor": 34.52988464609371,
+ "cota_fano": 0.0,
+ "redundancia_pct": 1.343186725446535,
+ "fano_violada": false,
+ "bits_muertos": 0
+}

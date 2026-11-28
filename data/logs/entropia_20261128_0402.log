@@ -1,0 +1,323 @@
+==========================================================================
+ENTROPIA DEL LATENTE v2 | oversamp (H fuente = 125.0 bits)
+latente = 250 bits | pasos AE = 30000
+==========================================================================
+      paso    750/30000  val 0.0524  mejor 0.0524@750  (3s)
+      paso   1500/30000  val 0.0003  mejor 0.0003@1500  (6s)
+      paso   2250/30000  val 0.0002  mejor 0.0002@2250  (9s)
+      paso   3000/30000  val 0.0002  mejor 0.0002@2250  (12s)
+      paso   3750/30000  val 0.0002  mejor 0.0002@3750  (15s)
+      paso   4500/30000  val 0.0002  mejor 0.0002@3750  (17s)
+      paso   5250/30000  val 0.0001  mejor 0.0001@5250  (20s)
+      paso   6000/30000  val 0.0001  mejor 0.0001@6000  (23s)
+      paso   6750/30000  val 0.0001  mejor 0.0001@6750  (26s)
+      paso   7500/30000  val 0.0002  mejor 0.0001@6750  (29s)
+      paso   8250/30000  val 0.0001  mejor 0.0001@6750  (32s)
+      paso   9000/30000  val 0.0004  mejor 0.0001@6750  (34s)
+      paso   9750/30000  val 0.0001  mejor 0.0001@9750  (37s)
+      paso  10500/30000  val 0.0001  mejor 0.0001@10500  (40s)
+      paso  11250/30000  val 0.0000  mejor 0.0000@11250  (43s)
+      paso  12000/30000  val 0.0000  mejor 0.0000@11250  (46s)
+      paso  12750/30000  val 0.0000  mejor 0.0000@11250  (48s)
+      paso  13500/30000  val 0.0000  mejor 0.0000@11250  (51s)
+      paso  14250/30000  val 0.0000  mejor 0.0000@11250  (54s)
+      paso  15000/30000  val 0.0000  mejor 0.0000@11250  (57s)
+      paso  15750/30000  val 0.0000  mejor 0.0000@11250  (59s)
+      paso  16500/30000  val 0.0001  mejor 0.0000@11250  (62s)
+      paso  17250/30000  val 0.0000  mejor 0.0000@17250  (65s)
+      paso  18000/30000  val 0.0001  mejor 0.0000@17250  (68s)
+      paso  18750/30000  val 0.0000  mejor 0.0000@17250  (71s)
+      paso  19500/30000  val 0.0000  mejor 0.0000@17250  (73s)
+      paso  20250/30000  val 0.0000  mejor 0.0000@17250  (76s)
+      paso  21000/30000  val 0.0000  mejor 0.0000@17250  (79s)
+      paso  21750/30000  val 0.0000  mejor 0.0000@17250  (82s)
+      paso  22500/30000  val 0.0000  mejor 0.0000@17250  (85s)
+      paso  23250/30000  val 0.0000  mejor 0.0000@17250  (88s)
+      paso  24000/30000  val 0.0000  mejor 0.0000@17250  (90s)
+      paso  24750/30000  val 0.0000  mejor 0.0000@17250  (93s)
+      paso  25500/30000  val 0.0000  mejor 0.0000@17250  (96s)
+      paso  26250/30000  val 0.0000  mejor 0.0000@17250  (99s)
+      paso  27000/30000  val 0.0000  mejor 0.0000@17250  (102s)
+      paso  27750/30000  val 0.0000  mejor 0.0000@17250  (104s)
+      paso  28500/30000  val 0.0000  mejor 0.0000@17250  (107s)
+      paso  29250/30000  val 0.0000  mejor 0.0000@17250  (110s)
+      paso  30000/30000  val 0.0000  mejor 0.0000@17250  (113s)
+
+  BER de test: 0.000002  @step 17250  (AE en 113s)
+  bits muertos: 0 de 250
+
+  estimando modelos autoregresivos (60 epocas)...
+
+  medida                                 bits     tasa
+  ----------------------------------------------------
+  nominal (L)                             250    0.500
+  H marginal (cota sup. burda)          250.0    0.500
+  H con modelo AR lineal                158.6    0.317
+  H con modelo AR GRU                   249.1    0.498
+  cota INFERIOR de Fano                 125.0    0.250
+  entropia de la fuente                 125.0    0.250
+
+  Mejor cota superior valida: 158.6 bits (tasa 0.317)
+  Ahorro por codificacion entropica: 36.6% (91 bits)
+  -> La tasa nominal SOBREESTIMA el coste. Vale la pena regraficar
+     el mapa de viabilidad con la tasa efectiva.
+  [guardado] /home/fteran/autoencoders/data/entropia_latente/entropia_oversamp_L250_s0.json
+
+==========================================================================
+ENTROPIA DEL LATENTE v2 | markov (H fuente = 143.9 bits)
+latente = 250 bits | pasos AE = 30000
+==========================================================================
+      paso    750/30000  val 0.0732  mejor 0.0732@750  (3s)
+      paso   1500/30000  val 0.0524  mejor 0.0524@1500  (6s)
+      paso   2250/30000  val 0.0438  mejor 0.0438@2250  (8s)
+      paso   3000/30000  val 0.0396  mejor 0.0396@3000  (11s)
+      paso   3750/30000  val 0.0376  mejor 0.0376@3750  (14s)
+      paso   4500/30000  val 0.0364  mejor 0.0364@4500  (17s)
+      paso   5250/30000  val 0.0360  mejor 0.0360@5250  (20s)
+      paso   6000/30000  val 0.0361  mejor 0.0360@5250  (22s)
+      paso   6750/30000  val 0.0361  mejor 0.0360@5250  (25s)
+      paso   7500/30000  val 0.0364  mejor 0.0360@5250  (28s)
+      paso   8250/30000  val 0.0369  mejor 0.0360@5250  (31s)
+      paso   9000/30000  val 0.0375  mejor 0.0360@5250  (34s)
+      paso   9750/30000  val 0.0382  mejor 0.0360@5250  (36s)
+      paso  10500/30000  val 0.0390  mejor 0.0360@5250  (39s)
+      paso  11250/30000  val 0.0396  mejor 0.0360@5250  (42s)
+      paso  12000/30000  val 0.0405  mejor 0.0360@5250  (45s)
+      paso  12750/30000  val 0.0411  mejor 0.0360@5250  (48s)
+      paso  13500/30000  val 0.0419  mejor 0.0360@5250  (50s)
+      paso  14250/30000  val 0.0426  mejor 0.0360@5250  (53s)
+      paso  15000/30000  val 0.0433  mejor 0.0360@5250  (56s)
+      paso  15750/30000  val 0.0440  mejor 0.0360@5250  (59s)
+      paso  16500/30000  val 0.0445  mejor 0.0360@5250  (62s)
+      paso  17250/30000  val 0.0452  mejor 0.0360@5250  (65s)
+      paso  18000/30000  val 0.0457  mejor 0.0360@5250  (67s)
+      paso  18750/30000  val 0.0461  mejor 0.0360@5250  (70s)
+      paso  19500/30000  val 0.0466  mejor 0.0360@5250  (73s)
+      paso  20250/30000  val 0.0471  mejor 0.0360@5250  (76s)
+      paso  21000/30000  val 0.0476  mejor 0.0360@5250  (79s)
+      paso  21750/30000  val 0.0480  mejor 0.0360@5250  (82s)
+      paso  22500/30000  val 0.0483  mejor 0.0360@5250  (84s)
+      paso  23250/30000  val 0.0486  mejor 0.0360@5250  (87s)
+      paso  24000/30000  val 0.0489  mejor 0.0360@5250  (90s)
+      paso  24750/30000  val 0.0492  mejor 0.0360@5250  (93s)
+      paso  25500/30000  val 0.0493  mejor 0.0360@5250  (95s)
+      paso  26250/30000  val 0.0495  mejor 0.0360@5250  (98s)
+      paso  27000/30000  val 0.0497  mejor 0.0360@5250  (101s)
+      paso  27750/30000  val 0.0497  mejor 0.0360@5250  (104s)
+      paso  28500/30000  val 0.0497  mejor 0.0360@5250  (107s)
+      paso  29250/30000  val 0.0497  mejor 0.0360@5250  (110s)
+      paso  30000/30000  val 0.0497  mejor 0.0360@5250  (112s)
+
+  BER de test: 0.036207  @step 5250  (AE en 112s)
+  bits muertos: 0 de 250
+
+  estimando modelos autoregresivos (60 epocas)...
+
+  medida                                 bits     tasa
+  ----------------------------------------------------
+  nominal (L)                             250    0.500
+  H marginal (cota sup. burda)          249.9    0.500
+  H con modelo AR lineal                164.2    0.328
+  H con modelo AR GRU                   248.2    0.496
+  cota INFERIOR de Fano                  31.6    0.063
+  entropia de la fuente                 143.9    0.288
+
+  Mejor cota superior valida: 164.2 bits (tasa 0.328)
+  Ahorro por codificacion entropica: 34.3% (86 bits)
+  -> La tasa nominal SOBREESTIMA el coste. Vale la pena regraficar
+     el mapa de viabilidad con la tasa efectiva.
+  [guardado] /home/fteran/autoencoders/data/entropia_latente/entropia_markov_L250_s0.json
+
+==========================================================================
+ENTROPIA DEL LATENTE v2 | markov (H fuente = 143.9 bits)
+latente = 70 bits | pasos AE = 30000
+==========================================================================
+      paso    750/30000  val 0.1039  mejor 0.1039@750  (3s)
+      paso   1500/30000  val 0.0910  mejor 0.0910@1500  (6s)
+      paso   2250/30000  val 0.0888  mejor 0.0888@2250  (9s)
+      paso   3000/30000  val 0.0886  mejor 0.0886@3000  (11s)
+      paso   3750/30000  val 0.0891  mejor 0.0886@3000  (14s)
+      paso   4500/30000  val 0.0901  mejor 0.0886@3000  (17s)
+      paso   5250/30000  val 0.0909  mejor 0.0886@3000  (20s)
+      paso   6000/30000  val 0.0919  mejor 0.0886@3000  (23s)
+      paso   6750/30000  val 0.0918  mejor 0.0886@3000  (26s)
+      paso   7500/30000  val 0.0929  mejor 0.0886@3000  (28s)
+      paso   8250/30000  val 0.0945  mejor 0.0886@3000  (31s)
+      paso   9000/30000  val 0.0940  mejor 0.0886@3000  (34s)
+      paso   9750/30000  val 0.0928  mejor 0.0886@3000  (37s)
+      paso  10500/30000  val 0.0936  mejor 0.0886@3000  (40s)
+      paso  11250/30000  val 0.0928  mejor 0.0886@3000  (43s)
+      paso  12000/30000  val 0.0932  mejor 0.0886@3000  (45s)
+      paso  12750/30000  val 0.0928  mejor 0.0886@3000  (48s)
+      paso  13500/30000  val 0.0949  mejor 0.0886@3000  (51s)
+      paso  14250/30000  val 0.0938  mejor 0.0886@3000  (54s)
+      paso  15000/30000  val 0.0935  mejor 0.0886@3000  (57s)
+      paso  15750/30000  val 0.0943  mejor 0.0886@3000  (59s)
+      paso  16500/30000  val 0.0939  mejor 0.0886@3000  (62s)
+      paso  17250/30000  val 0.0939  mejor 0.0886@3000  (65s)
+      paso  18000/30000  val 0.0941  mejor 0.0886@3000  (68s)
+      paso  18750/30000  val 0.0931  mejor 0.0886@3000  (71s)
+      paso  19500/30000  val 0.0934  mejor 0.0886@3000  (74s)
+      paso  20250/30000  val 0.0942  mejor 0.0886@3000  (76s)
+      paso  21000/30000  val 0.0946  mejor 0.0886@3000  (79s)
+      paso  21750/30000  val 0.0941  mejor 0.0886@3000  (82s)
+      paso  22500/30000  val 0.0945  mejor 0.0886@3000  (85s)
+      paso  23250/30000  val 0.0943  mejor 0.0886@3000  (88s)
+      paso  24000/30000  val 0.0951  mejor 0.0886@3000  (90s)
+      paso  24750/30000  val 0.0955  mejor 0.0886@3000  (93s)
+      paso  25500/30000  val 0.0953  mejor 0.0886@3000  (96s)
+      paso  26250/30000  val 0.0956  mejor 0.0886@3000  (99s)
+      paso  27000/30000  val 0.0963  mejor 0.0886@3000  (102s)
+      paso  27750/30000  val 0.0964  mejor 0.0886@3000  (104s)
+      paso  28500/30000  val 0.0964  mejor 0.0886@3000  (107s)
+      paso  29250/30000  val 0.0966  mejor 0.0886@3000  (110s)
+      paso  30000/30000  val 0.0965  mejor 0.0886@3000  (113s)
+
+  BER de test: 0.088822  @step 3000  (AE en 113s)
+  bits muertos: 0 de 70
+
+  estimando modelos autoregresivos (60 epocas)...
+
+  medida                                 bits     tasa
+  ----------------------------------------------------
+  nominal (L)                              70    0.140
+  H marginal (cota sup. burda)           69.9    0.140
+  H con modelo AR lineal                 59.5    0.119
+  H con modelo AR GRU                    62.7    0.125
+  cota INFERIOR de Fano                   0.0    0.000
+  entropia de la fuente                 143.9    0.288
+
+  Mejor cota superior valida: 59.5 bits (tasa 0.119)
+  Ahorro por codificacion entropica: 15.1% (11 bits)
+  -> La tasa nominal SOBREESTIMA el coste. Vale la pena regraficar
+     el mapa de viabilidad con la tasa efectiva.
+  [guardado] /home/fteran/autoencoders/data/entropia_latente/entropia_markov_L70_s0.json
+
+==========================================================================
+ENTROPIA DEL LATENTE v2 | lowdim (H fuente = 164.9 bits)
+latente = 70 bits | pasos AE = 30000
+==========================================================================
+      paso    750/30000  val 0.1204  mejor 0.1204@750  (3s)
+      paso   1500/30000  val 0.1141  mejor 0.1141@1500  (6s)
+      paso   2250/30000  val 0.1120  mejor 0.1120@2250  (8s)
+      paso   3000/30000  val 0.1113  mejor 0.1113@3000  (11s)
+      paso   3750/30000  val 0.1112  mejor 0.1112@3750  (14s)
+      paso   4500/30000  val 0.1118  mejor 0.1112@3750  (17s)
+      paso   5250/30000  val 0.1133  mejor 0.1112@3750  (20s)
+      paso   6000/30000  val 0.1136  mejor 0.1112@3750  (23s)
+      paso   6750/30000  val 0.1158  mejor 0.1112@3750  (25s)
+      paso   7500/30000  val 0.1179  mejor 0.1112@3750  (28s)
+      paso   8250/30000  val 0.1186  mejor 0.1112@3750  (31s)
+      paso   9000/30000  val 0.1179  mejor 0.1112@3750  (34s)
+      paso   9750/30000  val 0.1165  mejor 0.1112@3750  (37s)
+      paso  10500/30000  val 0.1145  mejor 0.1112@3750  (40s)
+      paso  11250/30000  val 0.1136  mejor 0.1112@3750  (42s)
+      paso  12000/30000  val 0.1119  mejor 0.1112@3750  (45s)
+      paso  12750/30000  val 0.1111  mejor 0.1111@12750  (48s)
+      paso  13500/30000  val 0.1102  mejor 0.1102@13500  (51s)
+      paso  14250/30000  val 0.1092  mejor 0.1092@14250  (54s)
+      paso  15000/30000  val 0.1080  mejor 0.1080@15000  (57s)
+      paso  15750/30000  val 0.1089  mejor 0.1080@15000  (59s)
+      paso  16500/30000  val 0.1087  mejor 0.1080@15000  (62s)
+      paso  17250/30000  val 0.1074  mejor 0.1074@17250  (65s)
+      paso  18000/30000  val 0.1075  mejor 0.1074@17250  (68s)
+      paso  18750/30000  val 0.1079  mejor 0.1074@17250  (71s)
+      paso  19500/30000  val 0.1076  mejor 0.1074@17250  (74s)
+      paso  20250/30000  val 0.1073  mejor 0.1073@20250  (77s)
+      paso  21000/30000  val 0.1079  mejor 0.1073@20250  (79s)
+      paso  21750/30000  val 0.1072  mejor 0.1072@21750  (82s)
+      paso  22500/30000  val 0.1085  mejor 0.1072@21750  (85s)
+      paso  23250/30000  val 0.1080  mejor 0.1072@21750  (88s)
+      paso  24000/30000  val 0.1075  mejor 0.1072@21750  (91s)
+      paso  24750/30000  val 0.1077  mejor 0.1072@21750  (94s)
+      paso  25500/30000  val 0.1085  mejor 0.1072@21750  (96s)
+      paso  26250/30000  val 0.1075  mejor 0.1072@21750  (99s)
+      paso  27000/30000  val 0.1084  mejor 0.1072@21750  (102s)
+      paso  27750/30000  val 0.1089  mejor 0.1072@21750  (105s)
+      paso  28500/30000  val 0.1085  mejor 0.1072@21750  (108s)
+      paso  29250/30000  val 0.1086  mejor 0.1072@21750  (111s)
+      paso  30000/30000  val 0.1081  mejor 0.1072@21750  (113s)
+
+  BER de test: 0.107118  @step 21750  (AE en 113s)
+  bits muertos: 0 de 70
+
+  estimando modelos autoregresivos (60 epocas)...
+
+  medida                                 bits     tasa
+  ----------------------------------------------------
+  nominal (L)                              70    0.140
+  H marginal (cota sup. burda)           68.8    0.138
+  H con modelo AR lineal                 66.3    0.133
+  H con modelo AR GRU                    67.4    0.135
+  cota INFERIOR de Fano                   0.0    0.000
+  entropia de la fuente                 164.9    0.330
+
+  Mejor cota superior valida: 66.3 bits (tasa 0.133)
+  Ahorro por codificacion entropica: 5.3% (4 bits)
+  -> El latente ya es casi incompresible. La tasa nominal es honesta.
+  [guardado] /home/fteran/autoencoders/data/entropia_latente/entropia_lowdim_L70_s0.json
+
+==========================================================================
+ENTROPIA DEL LATENTE v2 | lowdim (H fuente = 164.9 bits)
+latente = 35 bits | pasos AE = 30000
+==========================================================================
+      paso    750/30000  val 0.1933  mejor 0.1933@750  (3s)
+      paso   1500/30000  val 0.1986  mejor 0.1933@750  (6s)
+      paso   2250/30000  val 0.1971  mejor 0.1933@750  (9s)
+      paso   3000/30000  val 0.1969  mejor 0.1933@750  (12s)
+      paso   3750/30000  val 0.1981  mejor 0.1933@750  (15s)
+      paso   4500/30000  val 0.1971  mejor 0.1933@750  (17s)
+      paso   5250/30000  val 0.2010  mejor 0.1933@750  (20s)
+      paso   6000/30000  val 0.2006  mejor 0.1933@750  (23s)
+      paso   6750/30000  val 0.1990  mejor 0.1933@750  (26s)
+      paso   7500/30000  val 0.2035  mejor 0.1933@750  (29s)
+      paso   8250/30000  val 0.2022  mejor 0.1933@750  (32s)
+      paso   9000/30000  val 0.2048  mejor 0.1933@750  (34s)
+      paso   9750/30000  val 0.2026  mejor 0.1933@750  (37s)
+      paso  10500/30000  val 0.2027  mejor 0.1933@750  (40s)
+      paso  11250/30000  val 0.2032  mejor 0.1933@750  (43s)
+      paso  12000/30000  val 0.2033  mejor 0.1933@750  (46s)
+      paso  12750/30000  val 0.2052  mejor 0.1933@750  (49s)
+      paso  13500/30000  val 0.2022  mejor 0.1933@750  (52s)
+      paso  14250/30000  val 0.2057  mejor 0.1933@750  (54s)
+      paso  15000/30000  val 0.2044  mejor 0.1933@750  (57s)
+      paso  15750/30000  val 0.2004  mejor 0.1933@750  (60s)
+      paso  16500/30000  val 0.2000  mejor 0.1933@750  (63s)
+      paso  17250/30000  val 0.2024  mejor 0.1933@750  (66s)
+      paso  18000/30000  val 0.1964  mejor 0.1933@750  (69s)
+      paso  18750/30000  val 0.1961  mejor 0.1933@750  (71s)
+      paso  19500/30000  val 0.1983  mejor 0.1933@750  (74s)
+      paso  20250/30000  val 0.1957  mejor 0.1933@750  (77s)
+      paso  21000/30000  val 0.1915  mejor 0.1915@21000  (80s)
+      paso  21750/30000  val 0.1963  mejor 0.1915@21000  (83s)
+      paso  22500/30000  val 0.1916  mejor 0.1915@21000  (86s)
+      paso  23250/30000  val 0.1914  mejor 0.1914@23250  (89s)
+      paso  24000/30000  val 0.1940  mejor 0.1914@23250  (91s)
+      paso  24750/30000  val 0.1903  mejor 0.1903@24750  (94s)
+      paso  25500/30000  val 0.1891  mejor 0.1891@25500  (97s)
+      paso  26250/30000  val 0.1885  mejor 0.1885@26250  (100s)
+      paso  27000/30000  val 0.1908  mejor 0.1885@26250  (103s)
+      paso  27750/30000  val 0.1893  mejor 0.1885@26250  (106s)
+      paso  28500/30000  val 0.1896  mejor 0.1885@26250  (108s)
+      paso  29250/30000  val 0.1889  mejor 0.1885@26250  (111s)
+      paso  30000/30000  val 0.1890  mejor 0.1885@26250  (114s)
+
+  BER de test: 0.188279  @step 26250  (AE en 114s)
+  bits muertos: 0 de 35
+
+  estimando modelos autoregresivos (60 epocas)...
+
+  medida                                 bits     tasa
+  ----------------------------------------------------
+  nominal (L)                              35    0.070
+  H marginal (cota sup. burda)           34.7    0.069
+  H con modelo AR lineal                 34.5    0.069
+  H con modelo AR GRU                    34.8    0.070
+  cota INFERIOR de Fano                   0.0    0.000
+  entropia de la fuente                 164.9    0.330
+
+  Mejor cota superior valida: 34.5 bits (tasa 0.069)
+  Ahorro por codificacion entropica: 1.3% (0 bits)
+  -> El latente ya es casi incompresible. La tasa nominal es honesta.
+  [guardado] /home/fteran/autoencoders/data/entropia_latente/entropia_lowdim_L35_s0.json
+

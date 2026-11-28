@@ -1,0 +1,322 @@
+[
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 0,
+  "modelo": "ancho",
+  "mejor": 0.03236199915409088,
+  "final": 0.035934802144765854,
+  "inestabilidad": 0.0035728029906749725,
+  "step": 12000
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 0,
+  "modelo": "escalera",
+  "mejor": 0.013477199710905552,
+  "final": 0.013512000441551208,
+  "inestabilidad": 3.4800730645656586e-05,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 1,
+  "modelo": "ancho",
+  "mejor": 0.030376199632883072,
+  "final": 0.03387739881873131,
+  "inestabilidad": 0.003501199185848236,
+  "step": 12000
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 1,
+  "modelo": "escalera",
+  "mejor": 0.013976200483739376,
+  "final": 0.014032300561666489,
+  "inestabilidad": 5.610007792711258e-05,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 2,
+  "modelo": "ancho",
+  "mejor": 0.030064400285482407,
+  "final": 0.03315160050988197,
+  "inestabilidad": 0.0030872002243995667,
+  "step": 10500
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 2,
+  "modelo": "escalera",
+  "mejor": 0.012997100129723549,
+  "final": 0.012973899953067303,
+  "inestabilidad": -2.3200176656246185e-05,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 3,
+  "modelo": "ancho",
+  "mejor": 0.030521200969815254,
+  "final": 0.03410650044679642,
+  "inestabilidad": 0.003585299476981163,
+  "step": 9750
+ },
+ {
+  "fuente": "markov",
+  "L": 250,
+  "seed": 3,
+  "modelo": "escalera",
+  "mejor": 0.013569300062954426,
+  "final": 0.013569300062954426,
+  "inestabilidad": 0.0,
+  "step": 30000
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 0,
+  "modelo": "ancho",
+  "mejor": 0.05024300143122673,
+  "final": 0.0512985996901989,
+  "inestabilidad": 0.001055598258972168,
+  "step": 21000
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 0,
+  "modelo": "escalera",
+  "mejor": 0.04666690155863762,
+  "final": 0.04685379937291145,
+  "inestabilidad": 0.00018689781427383423,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 1,
+  "modelo": "ancho",
+  "mejor": 0.050966400653123856,
+  "final": 0.051039401441812515,
+  "inestabilidad": 7.300078868865967e-05,
+  "step": 24000
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 1,
+  "modelo": "escalera",
+  "mejor": 0.04643470048904419,
+  "final": 0.04654129967093468,
+  "inestabilidad": 0.00010659918189048767,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 2,
+  "modelo": "ancho",
+  "mejor": 0.049493901431560516,
+  "final": 0.04976930096745491,
+  "inestabilidad": 0.0002753995358943939,
+  "step": 22500
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 2,
+  "modelo": "escalera",
+  "mejor": 0.046280600130558014,
+  "final": 0.04668759927153587,
+  "inestabilidad": 0.0004069991409778595,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 3,
+  "modelo": "ancho",
+  "mejor": 0.05008289963006973,
+  "final": 0.05052820220589638,
+  "inestabilidad": 0.0004453025758266449,
+  "step": 21000
+ },
+ {
+  "fuente": "markov",
+  "L": 125,
+  "seed": 3,
+  "modelo": "escalera",
+  "mejor": 0.04608410224318504,
+  "final": 0.046255599707365036,
+  "inestabilidad": 0.00017149746417999268,
+  "step": 29250
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 0,
+  "modelo": "ancho",
+  "mejor": 0.0525956004858017,
+  "final": 0.06404829770326614,
+  "inestabilidad": 0.011452697217464447,
+  "step": 7500
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 0,
+  "modelo": "escalera",
+  "mejor": 0.039312802255153656,
+  "final": 0.03930269926786423,
+  "inestabilidad": -1.0102987289428711e-05,
+  "step": 28500
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 1,
+  "modelo": "ancho",
+  "mejor": 0.05266300216317177,
+  "final": 0.06357099860906601,
+  "inestabilidad": 0.010907996445894241,
+  "step": 7500
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 1,
+  "modelo": "escalera",
+  "mejor": 0.03836579993367195,
+  "final": 0.038357898592948914,
+  "inestabilidad": -7.90134072303772e-06,
+  "step": 28500
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 2,
+  "modelo": "ancho",
+  "mejor": 0.052369698882102966,
+  "final": 0.064164899289608,
+  "inestabilidad": 0.011795200407505035,
+  "step": 3750
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 2,
+  "modelo": "escalera",
+  "mejor": 0.038218699395656586,
+  "final": 0.038155101239681244,
+  "inestabilidad": -6.35981559753418e-05,
+  "step": 26250
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 3,
+  "modelo": "ancho",
+  "mejor": 0.052752699702978134,
+  "final": 0.06347840279340744,
+  "inestabilidad": 0.010725703090429306,
+  "step": 4500
+ },
+ {
+  "fuente": "lowdim",
+  "L": 250,
+  "seed": 3,
+  "modelo": "escalera",
+  "mejor": 0.03856340050697327,
+  "final": 0.03856800124049187,
+  "inestabilidad": 4.600733518600464e-06,
+  "step": 29250
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 0,
+  "modelo": "ancho",
+  "mejor": 0.14698779582977295,
+  "final": 0.1503078043460846,
+  "inestabilidad": 0.0033200085163116455,
+  "step": 5250
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 0,
+  "modelo": "escalera",
+  "mejor": 0.20187370479106903,
+  "final": 0.20187370479106903,
+  "inestabilidad": 0.0,
+  "step": 30000
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 1,
+  "modelo": "ancho",
+  "mejor": 0.146869495511055,
+  "final": 0.14933229982852936,
+  "inestabilidad": 0.0024628043174743652,
+  "step": 5250
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 1,
+  "modelo": "escalera",
+  "mejor": 0.19600050151348114,
+  "final": 0.1960086077451706,
+  "inestabilidad": 8.106231689453125e-06,
+  "step": 28500
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 2,
+  "modelo": "ancho",
+  "mejor": 0.14693790674209595,
+  "final": 0.1500115990638733,
+  "inestabilidad": 0.0030736923217773438,
+  "step": 4500
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 2,
+  "modelo": "escalera",
+  "mejor": 0.20083200931549072,
+  "final": 0.20083200931549072,
+  "inestabilidad": 0.0,
+  "step": 30000
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 3,
+  "modelo": "ancho",
+  "mejor": 0.14777539670467377,
+  "final": 0.14977769553661346,
+  "inestabilidad": 0.0020022988319396973,
+  "step": 4500
+ },
+ {
+  "fuente": "markov",
+  "L": 35,
+  "seed": 3,
+  "modelo": "escalera",
+  "mejor": 0.19299370050430298,
+  "final": 0.1931058019399643,
+  "inestabilidad": 0.00011210143566131592,
+  "step": 28500
+ }
+]

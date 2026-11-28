@@ -1,0 +1,210 @@
+{
+ "fuente": "markov",
+ "seed": 3,
+ "log_rbm": [
+  {
+   "etapa": 0,
+   "n_v": 500,
+   "n_h": 250,
+   "recon_err": 0.02490420639514923,
+   "seg": 2.0
+  },
+  {
+   "etapa": 1,
+   "n_v": 250,
+   "n_h": 125,
+   "recon_err": 0.04646120220422745,
+   "seg": 1.9
+  },
+  {
+   "etapa": 2,
+   "n_v": 125,
+   "n_h": 70,
+   "recon_err": 0.06276794523000717,
+   "seg": 2.0
+  },
+  {
+   "etapa": 3,
+   "n_v": 70,
+   "n_h": 35,
+   "recon_err": 0.08186595141887665,
+   "seg": 2.0
+  }
+ ],
+ "log_ae": [
+  {
+   "etapa": 0,
+   "n_v": 500,
+   "n_h": 250,
+   "recon_err": 0.00546565605327487,
+   "seg": 10.8
+  },
+  {
+   "etapa": 1,
+   "n_v": 250,
+   "n_h": 125,
+   "recon_err": 0.014266788959503174,
+   "seg": 11.0
+  },
+  {
+   "etapa": 2,
+   "n_v": 125,
+   "n_h": 70,
+   "recon_err": 0.014392202720046043,
+   "seg": 10.6
+  },
+  {
+   "etapa": 3,
+   "n_v": 70,
+   "n_h": 35,
+   "recon_err": 0.015272160992026329,
+   "seg": 10.6
+  }
+ ],
+ "filas": [
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "ladder_random",
+   "L": 250,
+   "rate": 0.5,
+   "vara": 0.025,
+   "ber_test": 0.013569300062954426,
+   "ber_test_final": 0.013569300062954426,
+   "ber_val": 0.013545400463044643,
+   "mejor_step": 30000
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_ae",
+   "L": 250,
+   "rate": 0.5,
+   "vara": 0.025,
+   "ber_test": 0.014194699935615063,
+   "ber_test_final": 0.014194699935615063,
+   "ber_val": 0.014213800430297852,
+   "mejor_step": 30000
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_rbm",
+   "L": 250,
+   "rate": 0.5,
+   "vara": 0.025,
+   "ber_test": 0.010628299787640572,
+   "ber_test_final": 0.010620400309562683,
+   "ber_val": 0.010695899836719036,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "ladder_random",
+   "L": 125,
+   "rate": 0.25,
+   "vara": 0.049,
+   "ber_test": 0.04608410224318504,
+   "ber_test_final": 0.046255599707365036,
+   "ber_val": 0.04612920060753822,
+   "mejor_step": 29250
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_ae",
+   "L": 125,
+   "rate": 0.25,
+   "vara": 0.049,
+   "ber_test": 0.04631410166621208,
+   "ber_test_final": 0.046521399170160294,
+   "ber_val": 0.046337101608514786,
+   "mejor_step": 29250
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_rbm",
+   "L": 125,
+   "rate": 0.25,
+   "vara": 0.049,
+   "ber_test": 0.04427490010857582,
+   "ber_test_final": 0.04691150039434433,
+   "ber_val": 0.04428650066256523,
+   "mejor_step": 2250
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "ladder_random",
+   "L": 70,
+   "rate": 0.14,
+   "vara": 0.0915,
+   "ber_test": 0.10254160314798355,
+   "ber_test_final": 0.10294580459594727,
+   "ber_val": 0.1027579978108406,
+   "mejor_step": 27750
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_ae",
+   "L": 70,
+   "rate": 0.14,
+   "vara": 0.0915,
+   "ber_test": 0.08366289734840393,
+   "ber_test_final": 0.08420649915933609,
+   "ber_val": 0.08385980129241943,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_rbm",
+   "L": 70,
+   "rate": 0.14,
+   "vara": 0.0915,
+   "ber_test": 0.0892276018857956,
+   "ber_test_final": 0.09260570257902145,
+   "ber_val": 0.08934300392866135,
+   "mejor_step": 750
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "ladder_random",
+   "L": 35,
+   "rate": 0.07,
+   "vara": 0.1529,
+   "ber_test": 0.19299370050430298,
+   "ber_test_final": 0.1931058019399643,
+   "ber_val": 0.193115696310997,
+   "mejor_step": 28500
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_ae",
+   "L": 35,
+   "rate": 0.07,
+   "vara": 0.1529,
+   "ber_test": 0.14222949743270874,
+   "ber_test_final": 0.15657129883766174,
+   "ber_val": 0.14236029982566833,
+   "mejor_step": 3000
+  },
+  {
+   "fuente": "markov",
+   "seed": 3,
+   "arm": "stacked_rbm",
+   "L": 35,
+   "rate": 0.07,
+   "vara": 0.1529,
+   "ber_test": 0.17615710198879242,
+   "ber_test_final": 0.18964670598506927,
+   "ber_val": 0.1762712001800537,
+   "mejor_step": 750
+  }
+ ]
+}

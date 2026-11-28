@@ -1,0 +1,17 @@
+{
+ "fuente": "markov",
+ "L": 250,
+ "seed": 0,
+ "H_fuente": 143.91208160086217,
+ "L_sobre_H": 1.7371717316505153,
+ "ber_test": 0.036206550896167755,
+ "best_step": 5250,
+ "H_marginal": 249.86031031358482,
+ "H_ar_lineal": 164.21496139975437,
+ "H_ar_gru": 248.20955033102237,
+ "H_mejor": 164.21496139975437,
+ "cota_fano": 31.601860171067216,
+ "redundancia_pct": 34.31401544009825,
+ "fano_violada": false,
+ "bits_muertos": 0
+}
