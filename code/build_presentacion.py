@@ -67,12 +67,60 @@ plt.rcParams.update({
 SANS = {"fontname": SANSF}
 W, H = 13.333, 7.5
 
-DATA = "/home/claude/ae/data"
 cotas = pd.read_csv(os.path.join(DATA, "cotas_teoricas.csv"))
 vara = pd.read_csv(os.path.join(DATA, "baselines_clasicos.csv"))
 
 FUENTES = ["random", "code", "lowdim", "markov", "oversamp"]
 LADDER = [35, 70, 125, 250]
+
+# ── resultados de autoencoder, LEIDOS de data/ (reproduccion de noviembre de
+#    2026). Antes estaban transcritos en este archivo, y la pagina 9 seguia
+#    mostrando una victoria retractada semanas despues de retirarla.
+import json
+from statistics import NormalDist
+BAR = pd.read_json(os.path.join(DATA, "barrido", "v4_resultados.jsonl"), lines=True)
+RBM = pd.read_csv(os.path.join(DATA, "rbm_stack", "rbm_stack.csv"))
+CONF = pd.DataFrame(json.load(open(os.path.join(DATA, "confundido", "confundido.json"))))
+GATE = json.load(open(os.path.join(DATA, "calibracion", "gate_test3_s0.json")))["resultados"]
+UMB = pd.DataFrame(json.load(open(os.path.join(DATA, "umbral", "umbral.json"))))
+PAR = pd.DataFrame(json.load(open(os.path.join(DATA, "cierre", "paridad.json"))))
+CONV = pd.read_json(os.path.join(DATA, "cierre", "conv.jsonl"), lines=True)
+ENT = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(DATA, "entropia_latente", "*.json")))]
+VARA_D = {(r.fuente, int(r.latente_bits)): float(r.ber_baseline) for r in vara.itertuples()}
+COTA_D = {(r.fuente, int(r.latente_bits)): float(r.ber_minimo) for r in cotas.itertuples()}
+NOMBRE_ARQ = {"ladder_random": "escalera", "stacked_ae": "escalera + AE",
+              "stacked_rbm": "escalera + RBM"}
+
+
+def candidatos():
+    """(fuente, L) -> {arquitectura: BER por semilla}, todas fijadas de antemano."""
+    c = {}
+    for (f, L, t), g in BAR.groupby(["regime", "latent_bits", "train_mode"]):
+        c.setdefault((f, int(L)), {})[f"MLP ancho {t}"] = g.sort_values("seed").test_ber.values
+    for (f, L, a), g in RBM.groupby(["fuente", "L", "arm"]):
+        c.setdefault((f, int(L)), {})[NOMBRE_ARQ[a]] = g.sort_values("seed").ber_test.values
+    return c
+
+
+def victorias():
+    """Puntos con alguna arquitectura que gana a la vara en todas las semillas."""
+    out = []
+    for (f, L), arqs in sorted(candidatos().items()):
+        v = VARA_D[(f, L)]
+        ganan = {a: x for a, x in arqs.items() if (x < v).all()}
+        if f != "random" and ganan:
+            a, x = min(ganan.items(), key=lambda kv: kv[1].mean())
+            out.append((f, L, a, float(x.mean()), v))
+    return sorted(out, key=lambda r: -(r[4] - r[3]) / r[4])
+
+
+def db_bpsk(ber):
+    """Eb/N0 (dB) de un enlace BPSK sin codificar con ese BER."""
+    q = NormalDist().inv_cdf(1 - ber)
+    return 10 * np.log10(q * q / 2)
+
+
+AE_DIRECT = BAR[BAR.train_mode == "direct"].groupby(["regime", "latent_bits"]).test_ber.mean()
 
 _pageno = [0]
 
@@ -221,7 +269,7 @@ def p_cadena(pdf):
         ("straight-through",
          "sign() no tiene derivada útil: hacia atrás\nse usa la identidad recortada a |u| ≤ 1."),
         ("la escala hay que acotarla",
-         "v4 usa tanh; el cierre usa BatchNorm\nsin afín, la versión validada."),
+         "todos los experimentos usan BatchNorm\nsin afín, la versión validada."),
     ]
     x = 0.055
     for k, v in cols:
@@ -324,10 +372,8 @@ def p_cotas(pdf):
 
 
 # ──────────────────────────────────────────────────── 6. zona de viabilidad
-AE_CONOCIDOS = {  # (fuente, L): BER del mejor AE conocido en ese punto
-    ("lowdim", 35): 0.1870, ("lowdim", 70): 0.1051, ("lowdim", 250): 0.0369,
-    ("markov", 35): 0.1485, ("markov", 70): 0.0902, ("markov", 125): 0.0441,
-    ("markov", 250): 0.0107, ("code", 250): 0.1982,
+AE_CONOCIDOS = {  # (fuente, L): BER medio de la mejor arquitectura en ese punto
+    k: float(min(x.mean() for x in arqs.values())) for k, arqs in candidatos().items()
 }
 
 
@@ -360,8 +406,8 @@ def p_zona(pdf):
         ax.tick_params(labelsize=10)
     fig.text(0.055, 0.20, "bits del latente", fontsize=11, color=MIST, **SANS)
     leyenda = [(INK, "piso de Shannon"), (VARA, "vara: mejor método clásico"),
-               (ZONA, "autoencoder, donde hay medida")]
-    x = 0.42
+               (ZONA, "mejor autoencoder medido")]
+    x = 0.36
     for col, txt in leyenda:
         fig.lines.append(plt.Line2D([x, x + 0.022], [0.205, 0.205],
                                     transform=fig.transFigure, color=col, lw=2.2))
@@ -400,25 +446,30 @@ def p_anidado(pdf):
 def p_escala(pdf):
     fig = page(pdf, "Los latentes binarios se autodestruyen", kicker="calibración")
     ax = fig.add_axes([0.055, 0.26, 0.37, 0.47])
-    ep = np.array([0, 20, 40, 60, 80, 100, 120, 150])
-    ber = np.array([0.50, 0.18, 0.02, 0.0003, 0.06, 0.21, 0.38, 0.4725])
-    ax.plot(ep, ber, color=VARA, lw=2)
-    ax.scatter([60], [0.0003], s=45, color=ZONA, zorder=4)
-    ax.annotate("0.0003 en la época 60", xy=(60, 0.0003), xytext=(66, 0.11),
-                fontsize=11.5, color=ZONA, **SANS,
-                arrowprops=dict(arrowstyle="-", color=ZONA, lw=1))
-    ax.annotate("0.4725 en la 150,\n47 % de bits muertos", xy=(150, 0.4725),
-                xytext=(52, 0.40), fontsize=11.5, color=VARA, **SANS,
+    g = {v["variante"]: v for v in GATE}
+    for var, col in (("tanh", VARA), ("batchnorm_sinafin", ZONA)):
+        cu = pd.DataFrame(g[var]["curva"])
+        ax.plot(cu.ep, cu.ber, color=col, lw=2)
+    t = g["tanh"]
+    ax.scatter([t["mejor_ep"]], [t["mejor_test"]], s=45, color=ZONA, zorder=4)
+    ax.annotate(f"tanh: {t['mejor_test']:.4f} en la época {t['mejor_ep']}",
+                xy=(t["mejor_ep"], t["mejor_test"]), xytext=(150, 0.085),
+                fontsize=11.5, color=VARA, **SANS,
                 arrowprops=dict(arrowstyle="-", color=VARA, lw=1))
-    ax.set_xlabel("época", fontsize=12); ax.set_ylabel("BER", fontsize=12)
+    ax.text(600, t["final_test"] + 0.03, f"{t['final_test']:.4f} al final", ha="right",
+            fontsize=11.5, color=VARA, **SANS)
+    ax.text(600, 0.03, "BatchNorm sin afín: 0.0000", ha="right", fontsize=11.5,
+            color=ZONA, **SANS)
+    ax.set_xlabel("época", fontsize=12); ax.set_ylabel("BER de validación", fontsize=12)
     ax.set_ylim(-0.02, 0.55)
     limpiar(ax)
 
     ax2 = fig.add_axes([0.58, 0.26, 0.36, 0.47])
-    pts = [("BatchNorm sin afín", 3.8, 0.0000, ZONA),
-           ("LayerNorm sin afín", 13.3, 0.0640, GRAPH),
-           ("tanh", 16.9, 0.1706, VARA),
-           ("LayerNorm con afín", 28.6, 0.1167, GRAPH)]
+    nom = {"batchnorm_sinafin": ("BatchNorm sin afín", ZONA),
+           "layernorm_sinafin": ("LayerNorm sin afín", GRAPH),
+           "tanh": ("tanh", VARA), "layernorm": ("LayerNorm con afín", GRAPH)}
+    pts = [(nom[v["variante"]][0], v["final_pre_max"], v["final_test"], nom[v["variante"]][1])
+           for v in GATE]
     for n, x, y, c in pts:
         ax2.scatter([x], [y], s=70, color=c, zorder=3)
         dy = 0.012 if n != "LayerNorm con afín" else -0.028
@@ -434,33 +485,30 @@ def p_escala(pdf):
 
 # ──────────────────────────────────────────────────── 9. las seis victorias
 def p_victorias(pdf):
-    fig = page(pdf, "Gana a lo clásico solo a tasas agresivas", kicker="resultados · barrido principal")
-    filas = [("lowdim  direct  L=70", 0.1051, 0.1861, "216 σ"),
-             ("lowdim  nested  L=70", 0.1241, 0.1861, "123 σ"),
-             ("lowdim  direct  L=35", 0.1870, 0.1954, "9 σ"),
-             ("markov  direct  L=35", 0.1498, 0.1531, "10 σ"),
-             ("markov  nested  L=35", 0.1485, 0.1531, "8 σ"),
-             ("markov  direct  L=70", 0.0902, 0.0914, "4 σ")]
-    ax = fig.add_axes([0.26, 0.22, 0.60, 0.52])
+    fig = page(pdf, "Gana a lo clásico en siete puntos", kicker="resultados · contra la vara")
+    filas = [(f"{f}  L={L}  ·  {a}", ae, vb, f"{(vb - ae) / vb * 100:.0f} %")
+             for f, L, a, ae, vb in victorias()]
+    ax = fig.add_axes([0.30, 0.22, 0.56, 0.52])
     y = np.arange(len(filas))[::-1]
-    for yy, (n, ae, vb, sg) in zip(y, filas):
+    for yy, (n, ae, vb, mg) in zip(y, filas):
         ax.plot([ae, vb], [yy, yy], color=RULE, lw=2.4, zorder=1, solid_capstyle="round")
         ax.scatter([vb], [yy], s=60, color=VARA, zorder=3)
         ax.scatter([ae], [yy], s=60, color=ZONA, zorder=3)
-        ax.text(ae - 0.0055, yy, f"{ae:.4f}", ha="right", va="center", fontsize=11.5,
+        ax.text(ae / 1.12, yy, f"{ae:.4f}", ha="right", va="center", fontsize=11.5,
                 color=ZONA, **SANS)
-        ax.text(vb + 0.0055, yy, f"{vb:.4f}", ha="left", va="center", fontsize=11.5,
+        ax.text(vb * 1.12, yy, f"{vb:.4f}", ha="left", va="center", fontsize=11.5,
                 color=VARA, **SANS)
-        ax.text(0.236, yy, sg, ha="right", va="center", fontsize=11.5, color=MIST, **SANS)
+        ax.text(0.62, yy, mg, ha="right", va="center", fontsize=11.5, color=MIST, **SANS)
+    ax.set_xscale("log"); ax.set_xlim(0.0055, 0.64)
     ax.set_yticks(y); ax.set_yticklabels([f[0] for f in filas], fontname=SANSF)
-    ax.set_xlim(0.068, 0.238); ax.set_xticks([])
+    ax.set_xticks([]); ax.minorticks_off()
     ax.tick_params(axis="y", length=0, labelsize=12.5)
     limpiar(ax, ejes=())
-    fig.text(0.86, 0.755, "significancia", fontsize=11, color=MIST, **SANS, ha="right")
-    fig.text(0.30, 0.755, "autoencoder", fontsize=11.5, color=ZONA, **SANS, weight="semibold")
-    fig.text(0.43, 0.755, "vara", fontsize=11.5, color=VARA, **SANS, weight="semibold")
-    pie(fig, "Seis configuraciones ganan en 4 de 4 semillas, todas con R ≤ 0.14 y sobre estructura geométrica o correlacional.")
-    nota(fig, "Con esta arquitectura, en R ≥ 0.25 no gana en ninguna fuente. La página siguiente muestra que esa frontera no era una ley.")
+    fig.text(0.86, 0.755, "margen", fontsize=11, color=MIST, **SANS, ha="right")
+    fig.text(0.34, 0.755, "autoencoder", fontsize=11.5, color=ZONA, **SANS, weight="semibold")
+    fig.text(0.47, 0.755, "vara", fontsize=11.5, color=VARA, **SANS, weight="semibold")
+    pie(fig, "Cada fila gana en 4 de 4 semillas: las cuatro tasas de markov, los extremos de lowdim y oversamp a 70 bits.")
+    nota(fig, "La arquitectura se elige por punto entre seis fijadas de antemano: es un ajuste y así se declara. En la zona media de lowdim gana PCA.")
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -468,9 +516,13 @@ def p_victorias(pdf):
 def p_frontera(pdf):
     fig = page(pdf, "Esa frontera era una arquitectura", kicker="resultados · control")
     casos = ["markov\nL = 35", "markov\nL = 125", "markov\nL = 250", "lowdim\nL = 250"]
-    v_ = [0.1531, 0.0488, 0.0250, 0.0492]
-    ancho = [0.1564, 0.0614, 0.0288, 0.0553]
-    esc = [0.1979, 0.0464, 0.0135, 0.0386]
+    orden = [("markov", 35), ("markov", 125), ("markov", 250), ("lowdim", 250)]
+    m = CONF.groupby(["fuente", "L", "modelo"]).mejor.mean()
+    v_ = [VARA_D[k] for k in orden]
+    ancho = [m[(f, L, "ancho")] for f, L in orden]
+    esc = [m[(f, L, "escalera")] for f, L in orden]
+    deg_ancho = CONF[CONF.modelo == "ancho"].inestabilidad.max()
+    gan = (v_[2] - esc[2]) / v_[2] * 100
     x = np.arange(4); w = 0.26
     ax = fig.add_axes([0.075, 0.24, 0.60, 0.50])
     ax.bar(x - w, v_, w, color=MIST, label="vara")
@@ -488,26 +540,30 @@ def p_frontera(pdf):
         t.set_fontname(SANSF)
     fig.text(0.71, 0.64, "El signo se invierte\ncon la tasa.", fontsize=15,
              color=INK, va="top", linespacing=1.6)
-    fig.text(0.71, 0.52, "El ancho gana comprimiendo\nagresivo. La escalera gana\ncon holgura, y por 46 % en\nmarkov L = 250.",
+    fig.text(0.71, 0.52, "El ancho gana comprimiendo\nagresivo. La escalera gana\ncon holgura, y por "
+             f"{gan:.0f} % en\nmarkov L = 250.",
              fontsize=12.5, color=GRAPH, va="top", linespacing=1.7)
-    fig.text(0.71, 0.34, "La escalera es estable en\n16 de 16 corridas; el ancho\nse degrada hasta 0.009\ntras su pico.",
+    fig.text(0.71, 0.34, "La escalera es estable en\n16 de 16 corridas; el ancho\n"
+             f"se degrada hasta {deg_ancho:.3f}\ntras su pico.",
              fontsize=12.5, color=GRAPH, va="top", linespacing=1.7)
     pie(fig, "Mismo número de pasos, misma tasa de aprendizaje y mismo criterio de checkpoint en los dos brazos.")
-    nota(fig, "Pendiente: los dos brazos no comparten la normalización del cuello, así que arquitectura y normalización siguen juntas.")
+    nota(fig, "Los dos brazos comparten el cuello validado (BatchNorm sin afín): la diferencia es de arquitectura.")
     pdf.savefig(fig); plt.close(fig)
 
 
 # ───────────────────────────────────────────────────── 11. preentrenamiento
 def p_pretrain(pdf):
     fig = page(pdf, "El preentrenamiento por capas funciona", kicker="resultados · contra la predicción")
-    casos = [("lowdim", 35, 0.2610, 0.1833, 0.1911, 0.1954),
-             ("lowdim", 70, 0.1376, 0.1140, 0.1146, 0.1861),
-             ("lowdim", 125, 0.0854, 0.0720, 0.0710, 0.0610),
-             ("lowdim", 250, 0.0386, 0.0394, 0.0369, 0.0492),
-             ("markov", 35, 0.1979, 0.1418, 0.1732, 0.1531),
-             ("markov", 70, 0.1010, 0.0838, 0.0891, 0.0914),
-             ("markov", 125, 0.0464, 0.0456, 0.0441, 0.0488),
-             ("markov", 250, 0.0135, 0.0143, 0.0107, 0.0250)]
+    m = RBM.groupby(["fuente", "L", "arm"]).ber_test.mean()
+    casos = [(f, L, m[(f, L, "ladder_random")], m[(f, L, "stacked_ae")],
+              m[(f, L, "stacked_rbm")], VARA_D[(f, L)])
+             for f in ("lowdim", "markov") for L in LADDER]
+    p = RBM[RBM.fuente != "code"].pivot_table(index=["fuente", "L", "seed"],
+                                              columns="arm", values="ber_test")
+    celdas = p.groupby(level=["fuente", "L"])
+    rbm_gana = sum((g.stacked_rbm < g.ladder_random).all() for _, g in celdas)
+    ae_gana = sum((g.stacked_ae < g.ladder_random).all() for _, g in celdas)
+    mej = [(c[2] - c[4]) / c[2] * 100 for c in casos]
     ax = fig.add_axes([0.075, 0.24, 0.62, 0.50])
     x = np.arange(8); w = 0.26
     al = [c[2] for c in casos]; pae = [c[3] for c in casos]
@@ -529,11 +585,11 @@ def p_pretrain(pdf):
         t.set_fontname(SANSF)
     fig.text(0.725, 0.66, "Predicción registrada:\nno ayudaría.", fontsize=13,
              color=MIST, va="top", linespacing=1.6)
-    fig.text(0.725, 0.565, "Gana en 8 de 8 celdas,\ndel 4.4 % al 29.8 %.",
+    fig.text(0.725, 0.565, f"La RBM gana en {rbm_gana} de 8\nceldas, del {min(mej):.1f} % al {max(mej):.1f} %.",
              fontsize=15, color=ZONA, va="top", linespacing=1.6)
-    fig.text(0.725, 0.44, "AE y RBM no son\nequivalentes: el AE gana a\ntasas bajas y pierde en los\ndos L = 250, donde gana\nla RBM.", fontsize=12.5,
+    fig.text(0.725, 0.44, f"El AE gana en {ae_gana} de 8: es\nmejor a tasas bajas y pierde\ncontra la inicialización\naleatoria en los dos L = 250.", fontsize=12.5,
              color=GRAPH, va="top", linespacing=1.7)
-    pie(fig, "Las ocho celdas, sin seleccionar. En lowdim L=125 la vara le gana a los tres brazos.")
+    pie(fig, "Las ocho celdas, sin seleccionar. En lowdim L=70 y L=125 la vara le gana a los tres brazos.")
     nota(fig, "Los brazos preentrenados reciben 40 000 pasos más que el control; el experimento con cómputo igualado está pendiente.")
     pdf.savefig(fig); plt.close(fig)
 
@@ -543,7 +599,8 @@ def p_numero(pdf):
     fig = page(pdf, "El mejor punto no trivial roza el umbral", kicker="resultados · el punto")
     ax = fig.add_axes([0.075, 0.24, 0.44, 0.48])
     frac = np.array([50, 90, 100])
-    ber = np.array([0.0001, 0.0011, 0.0107])
+    u = UMB[UMB.lr == UMB.lr.max()]
+    ber = np.array([u.ber_top50.mean(), u.ber_top90.mean(), u.ber.mean()])
     ax.plot(frac, ber, color=ZONA, lw=2.2, marker="o", ms=8)
     ax.axhline(0.01, color=VARA, lw=1.5, ls=(0, (5, 3)))
     ax.text(51, 0.0115, "umbral corregible por FEC", fontsize=11.5, color=VARA, **SANS)
@@ -558,10 +615,10 @@ def p_numero(pdf):
     ax.set_ylabel("BER", fontsize=12)
     limpiar(ax)
 
-    fig.text(0.58, 0.63, "0.0107", fontsize=64, color=VARA, **SANS, weight="light")
+    fig.text(0.58, 0.63, f"{ber[2]:.4f}", fontsize=64, color=VARA, **SANS, weight="light")
     fig.text(0.58, 0.585, "BER total: no cruza, por siete diezmilésimas",
              fontsize=12.5, color=GRAPH, **SANS)
-    fig.text(0.58, 0.42, "0.0011", fontsize=64, color=ZONA, **SANS, weight="light")
+    fig.text(0.58, 0.42, f"{ber[1]:.4f}", fontsize=64, color=ZONA, **SANS, weight="light")
     fig.text(0.58, 0.375, "en el 90 % de bits más confiables: cruza por un orden de magnitud",
              fontsize=12.5, color=GRAPH, **SANS)
     fig.text(0.58, 0.30, "markov · 250 bits · escalera con RBM · 4 semillas",
@@ -576,7 +633,10 @@ def p_code(pdf):
     fig = page(pdf, "Sobre redundancia algebraica, fracasa", kicker="el resultado negativo")
     ax = fig.add_axes([0.215, 0.26, 0.28, 0.46])
     n = ["copiar la mitad,\nadivinar el resto", "autoencoder", "oráculo con la\nmatriz de paridad"]
-    v = [0.2500, 0.1982, 0.0000]
+    ae_code = AE_DIRECT[("code", 250)]
+    v = [0.2500, ae_code, 0.0000]
+    d_rand = AE_DIRECT[("random", 250)] - COTA_D[("random", 250)]
+    d_code = ae_code - COTA_D[("code", 250)]
     y = np.arange(3)[::-1]
     ax.barh(y, v, height=0.55, color=[MIST, VARA, ZONA])
     for yy, vv in zip(y, v):
@@ -590,9 +650,9 @@ def p_code(pdf):
              fontsize=12, color=GRAPH)
 
     ax2 = fig.add_axes([0.58, 0.26, 0.36, 0.46])
-    ax2.bar([0, 1], [0.148, 0.198], width=0.45, color=[MIST, VARA])
-    ax2.text(0, 0.152, "+0.148", ha="center", fontsize=12.5, color=GRAPH, **SANS)
-    ax2.text(1, 0.202, "+0.198", ha="center", fontsize=12.5, color=VARA, **SANS)
+    ax2.bar([0, 1], [d_rand, d_code], width=0.45, color=[MIST, VARA])
+    ax2.text(0, d_rand + 0.004, f"+{d_rand:.3f}", ha="center", fontsize=12.5, color=GRAPH, **SANS)
+    ax2.text(1, d_code + 0.004, f"+{d_code:.3f}", ha="center", fontsize=12.5, color=VARA, **SANS)
     ax2.set_xticks([0, 1])
     ax2.set_xticklabels(["random\n(ruido puro)", "code\n(2× comprimible)"],
                         fontname=SANSF, fontsize=12)
@@ -610,7 +670,8 @@ def p_code(pdf):
 def p_paridad(pdf):
     fig = page(pdf, "Y no es porque no pueda aprender paridad", kicker="el mecanismo")
     ax = fig.add_axes([0.075, 0.26, 0.40, 0.46])
-    g = [1, 2, 3, 4]; acc = [1.0, 1.0, 1.0, 0.4995]
+    q = PAR[PAR.n_in == 500].sort_values("grado")
+    g = list(q.grado); acc = list(q.acc_test)
     ax.bar(g, acc, width=0.5, color=[ZONA, ZONA, ZONA, VARA])
     for gg, aa in zip(g, acc):
         ax.text(gg, aa + 0.02, f"{aa:.4f}", ha="center", fontsize=12.5, color=GRAPH, **SANS)
@@ -637,9 +698,7 @@ def p_paridad(pdf):
 def p_redundancia(pdf):
     fig = page(pdf, "La redundancia del latente es capacidad que sobra", kicker="hallazgo de método")
     ax = fig.add_axes([0.075, 0.26, 0.48, 0.46])
-    pts = [("oversamp L=250", 2.00, 36.1), ("markov L=250", 1.74, 33.8),
-           ("markov L=70", 0.49, 16.3), ("lowdim L=70", 0.42, 3.6),
-           ("lowdim L=35", 0.21, 1.0)]
+    pts = [(f"{e['fuente']} L={e['L']}", e["L_sobre_H"], e["redundancia_pct"]) for e in ENT]
     desplaz = {"oversamp L=250": (0.07, 0.9), "markov L=250": (-0.07, -3.2),
                "markov L=70": (0.07, 0.9), "lowdim L=70": (0.07, 0.9),
                "lowdim L=35": (0.07, -3.0)}
@@ -670,8 +729,9 @@ def p_predicciones(pdf):
     filas = [("la tanh se satura y mata el gradiente", "saturación bajo el 5 %: el fallo era la escala"),
              ("SGD no aprende XOR de grado 3", "exactitud 1.0000 con datos suficientes"),
              ("más datos mejoran un 14.5 %", "eran más pasos; saturado desde 400 000"),
-             ("la convolución no cambia nada en lowdim", "empeora un 21 %: pierde mezcla global"),
-             ("el preentrenamiento por capas no ayuda", "gana en 8 de 8 celdas"),
+             ("la convolución no cambia nada en lowdim",
+              f"empeora un {-np.mean((CONV[CONV.fuente == 'lowdim'].ber_mlp - CONV[CONV.fuente == 'lowdim'].ber_conv) / CONV[CONV.fuente == 'lowdim'].ber_mlp * 100):.0f} %: pierde mezcla global"),
+             ("el preentrenamiento por capas no ayuda", "la RBM gana en 8 de 8 celdas"),
              ("ajuste fino suave conserva el pico", "74 % peor por subentrenamiento")]
     y = 0.735
     fig.text(0.055, y + 0.035, "se predijo", fontsize=11, color=MIST, **SANS, weight="semibold")
@@ -684,7 +744,7 @@ def p_predicciones(pdf):
         fig.lines.append(plt.Line2D([0.055, 0.945], [y - 0.075, y - 0.075],
                                     transform=fig.transFigure, color=RULE, lw=0.8))
         y -= 0.093
-    pie(fig, "Y tres conclusiones ya escritas se revisaron: la frontera en R ≈ 0.25, la etiqueta «receta de Hinton», y una victoria de 4σ.",
+    pie(fig, "Y conclusiones ya escritas se revisaron: la frontera en R ≈ 0.25, la etiqueta «receta de Hinton», dos victorias de la vara débil.",
         y=0.115)
     nota(fig, "Registrar la predicción antes de correr es lo que convierte una sorpresa en un resultado.", y=0.075)
     pdf.savefig(fig); plt.close(fig)
@@ -698,9 +758,11 @@ def p_respuesta(pdf):
     ax.annotate("", xy=(8, 0), xytext=(-1.5, 0),
                 arrowprops=dict(arrowstyle="-", color=RULE, lw=2))
     marcas = [(-0.9, "0.1", "barrido típico", MIST),
-              (2.19, "0.0344", "mejor del barrido", VARA),
-              (4.23, "0.0107", "mejor del cierre", ZONA),
-              (4.32, "", "", INK),
+              (db_bpsk(AE_DIRECT[("markov", 250)]), f"{AE_DIRECT[('markov', 250)]:.4f}",
+               "mejor del barrido", VARA),
+              (db_bpsk(UMB[UMB.lr == UMB.lr.max()].ber.mean()),
+               f"{UMB[UMB.lr == UMB.lr.max()].ber.mean():.4f}", "mejor del cierre", ZONA),
+              (db_bpsk(0.01), "", "", INK),
               (6.79, "0.001", "sin FEC", MIST)]
     for x, lab, sub, c in marcas:
         if lab:
@@ -719,7 +781,7 @@ def p_respuesta(pdf):
     fig.add_artist(plt.Rectangle((0.075, 0.235), 0.006, 0.135, color=VARA,
                                  transform=fig.transFigure))
     fig.text(0.10, 0.345, "No son viables a tasas agresivas.", fontsize=17, color=INK)
-    fig.text(0.10, 0.29, "18 de 20 puntos del barrido quedan fuera del umbral. El mejor punto\n"
+    fig.text(0.10, 0.29, f"{int((AE_DIRECT >= 0.01).sum())} de {len(AE_DIRECT)} puntos del barrido quedan fuera del umbral. El mejor punto\n"
              "no trivial se queda a una décima de decibelio.", fontsize=13,
              color=GRAPH, va="top", linespacing=1.6)
 
@@ -729,7 +791,7 @@ def p_respuesta(pdf):
     fig.text(0.57, 0.29, "En una franja estrecha: markov a 250 bits, escalera y RBM.\n"
              "El BER tras un decodificador real queda por medir.", fontsize=13,
              color=GRAPH, va="top", linespacing=1.6)
-    pie(fig, "Y superan a lo clásico en casi todo el mapa de markov y lowdim si la arquitectura se elige por tasa.",
+    pie(fig, "Y superan a lo clásico en todo markov y en los extremos de lowdim si la arquitectura se elige por tasa.",
         y=0.135)
     nota(fig, "Sobre redundancia algebraica fracasan, y por el objetivo, no por la capacidad.", y=0.09)
     pdf.savefig(fig); plt.close(fig)
@@ -742,8 +804,8 @@ def p_abierto(pdf):
               "Si el obstáculo en code es el objetivo, cámbiese el objetivo.", "la más valiosa"),
              ("Simulación post-FEC con un LDPC real sobre los LLR de markov L=250",
               "Convierte «favorable a decisión blanda» en una cifra operativa.", "la más barata"),
-             ("Cómputo igualado, y el cuello del MLP ancho con la normalización validada",
-              "Cierra los dos controles que hoy siguen abiertos.", "una tarde de H200"),
+             ("Cómputo igualado para el preentrenamiento, y flip sobre code",
+              "Cierra el control que falta y la prueba más adversa al resultado negativo.", "una tarde de H200"),
              ("Señales reales, y anchos intermedios entre la escalera y el MLP",
               "Lo que hace falta para que esto sea un paper aplicado.", "el siguiente paso")]
     y = 0.70
@@ -758,7 +820,7 @@ def p_abierto(pdf):
                                 transform=fig.transFigure, color=INK, lw=1.2))
     fig.text(0.055, 0.115, "Todo lo del cuaderno es regenerable: cada número tiene fecha, "
              "semillas, versiones y hash del script.", fontsize=12.5, color=GRAPH)
-    nota(fig, "Cuaderno, código y datos: agesfranciscoteran.github.io/autoencoders---telecommunications", y=0.075)
+    nota(fig, "Código, datos y cuaderno: github.com/AgesFranciscoTeran/bpsk-autoencoder-compression", y=0.075)
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -767,23 +829,23 @@ def p_config(pdf):
     fig = page(pdf, "Anexo: configuración experimental", kicker="respaldo")
     filas = [("fuentes", "las cinco", "lowdim, markov, code"),
              ("modelo", "MLP 1536 de ancho × 4", "escalera 500-250-125-70-35"),
-             ("cuello", "binario + STE, tanh", "binario + STE, BatchNorm sin afín"),
-             ("datos", "400 000 train · 50 000 test", "400 000 · 20 000 val · 20 000 test"),
-             ("pasos", "300 épocas, batch 4096 (~29 300)", "30 000 fino + 10 000 por etapa"),
-             ("optimizador", "AdamW 3e-3, OneCycle", "AdamW 1e-3, OneCycle"),
-             ("checkpoint", "última época", "mejor sobre validación"),
+             ("cuello", "binario + STE, BatchNorm sin afín", "binario + STE, BatchNorm sin afín"),
+             ("datos", "400 000 · 20 000 val · 50 000 test", "400 000 · 20 000 val · 20 000 test"),
+             ("pasos", "30 000, batch 4096", "30 000 fino + 10 000 por etapa"),
+             ("optimizador", "AdamW 1e-3, OneCycle", "AdamW 1e-3, OneCycle"),
+             ("checkpoint", "mejor sobre validación", "mejor sobre validación"),
              ("semillas", "4", "4"),
              ("hardware", "H200, bf16, TF32", "H200, bf16, TF32")]
     x0, x1, x2 = 0.055, 0.34, 0.64
     y = 0.735
-    fig.text(x1, y, "barrido v4", fontsize=11.5, color=GRAPH, **SANS, weight="semibold")
+    fig.text(x1, y, "barrido principal", fontsize=11.5, color=GRAPH, **SANS, weight="semibold")
     fig.text(x2, y, "experimentos de cierre", fontsize=11.5, color=GRAPH, **SANS,
              weight="semibold")
     fig.lines.append(plt.Line2D([x0, 0.945], [y - 0.018, y - 0.018],
                                 transform=fig.transFigure, color=INK, lw=1.4))
     y -= 0.06
     for a, b, c in filas:
-        col_b = VARA if a == "checkpoint" else INK
+        col_b = ZONA if a == "checkpoint" else INK
         col_c = ZONA if a == "checkpoint" else INK
         fig.text(x0, y, a, fontsize=12.5, color=GRAPH, **SANS)
         fig.text(x1, y, b, fontsize=12.5, color=col_b, **SANS)
@@ -791,9 +853,9 @@ def p_config(pdf):
         fig.lines.append(plt.Line2D([x0, 0.945], [y - 0.022, y - 0.022],
                                     transform=fig.transFigure, color=RULE, lw=0.7))
         y -= 0.062
-    pie(fig, "La asimetría del checkpoint es la razón de que los números del barrido y los del cierre no se comparen a ojo.",
+    pie(fig, "Desde la reproducción de noviembre de 2026, todos los experimentos comparten el mismo bucle de entrenamiento.",
         y=0.125)
-    nota(fig, "El cuello tampoco coincide: es el control que falta para separar arquitectura de normalización.", y=0.085)
+    nota(fig, "En septiembre el barrido salía de ae2.py, fuera del repositorio; con qué cuello corrió no se puede establecer.", y=0.085)
     pdf.savefig(fig); plt.close(fig)
 
 
