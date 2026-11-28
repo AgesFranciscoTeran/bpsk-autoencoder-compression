@@ -266,7 +266,7 @@ report](docs/technical-report.md) are in English.
 ## Authorship
 
 Designed and carried out by **Francisco Terán** (Applied Mathematics and Computing, Universidad
-San Francisco de Quito). Code and documentation were written with the help of an AI coding
+San Francisco de Quito), under the supervision of **Prof. Henry Carvajal** (USFQ). Code and documentation were written with the help of an AI coding
 assistant (Anthropic's Claude), under the author's direction; problem framing, experimental
 design, predictions and the evaluation protocol are the author's.
 
