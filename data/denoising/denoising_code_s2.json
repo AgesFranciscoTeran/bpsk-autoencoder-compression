@@ -78,7 +78,7 @@
    "rate": 0.25,
    "p": 0.0,
    "modo": "mask",
-   "vara": 0.335,
+   "vara": 0.3317,
    "ber_test": 0.343715101480484,
    "ber_test_final": 0.3668020963668823,
    "ber_test_bnfix": NaN,
@@ -95,7 +95,7 @@
    "rate": 0.25,
    "p": 0.1,
    "modo": "mask",
-   "vara": 0.335,
+   "vara": 0.3317,
    "ber_test": 0.343321293592453,
    "ber_test_final": 0.37360548973083496,
    "ber_test_bnfix": 0.34307870268821716,
@@ -112,7 +112,7 @@
    "rate": 0.25,
    "p": 0.25,
    "modo": "mask",
-   "vara": 0.335,
+   "vara": 0.3317,
    "ber_test": 0.3418259918689728,
    "ber_test_final": 0.37267589569091797,
    "ber_test_bnfix": 0.341695100069046,
@@ -129,7 +129,7 @@
    "rate": 0.25,
    "p": 0.5,
    "modo": "mask",
-   "vara": 0.335,
+   "vara": 0.3317,
    "ber_test": 0.34002840518951416,
    "ber_test_final": 0.36585569381713867,
    "ber_test_bnfix": 0.3395994007587433,
@@ -139,5 +139,6 @@
    "ber_top50": 0.24665400385856628,
    "ber_tapados": 0.49995633382382004
   }
- ]
+ ],
+ "vara_origen": "data/baselines_clasicos.csv (Lloyd-Max)"
 }
